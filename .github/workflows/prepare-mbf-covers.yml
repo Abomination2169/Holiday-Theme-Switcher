@@ -15,6 +15,7 @@ jobs:
       - name: Replace covers in the published packages and verify payloads
         run: |
           /usr/bin/python3 - <<'PY'
+          from copy import copy
           import io
           import json
           from pathlib import Path
@@ -54,7 +55,7 @@ jobs:
                   with ZipFile(out / filename, "w", ZIP_DEFLATED) as updated:
                       for entry in original.infolist():
                           if entry.filename not in {"mod.json", cover_name}:
-                              updated.writestr(entry, original.read(entry))
+                              updated.writestr(copy(entry), original.read(entry))
                       updated.writestr("mod.json", json.dumps(manifest, indent=2) + "\n")
                       updated.writestr(cover_name, png.getvalue())
                   with ZipFile(out / filename) as updated:
