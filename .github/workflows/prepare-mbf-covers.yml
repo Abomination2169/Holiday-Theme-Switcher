@@ -5,7 +5,10 @@ on:
     paths: [.github/workflows/prepare-mbf-covers.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: publish-mbf-embedded-covers
+  cancel-in-progress: false
 jobs:
   package:
     runs-on: ubuntu-24.04
@@ -30,7 +33,6 @@ jobs:
               "Thanksgiving-Theme": ("v1.0.1", "Cover.png"),
           }
           releases = [
-              ("Thanksgiving-Theme", "v1.0.1", "Thanksgiving-Theme-v1.0.1.qmod", "thanksgiving", "1.0.1", "1.40.8_7379"),
               (switcher, "v1.0.0", "Holiday-Theme-Switcher-v1.0.0.qmod", "seasonalthemes", "1.0.0", "1.40.8_7379"),
               (switcher, "v1.0.0-1.45.3", "Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod", "seasonalthemes", "1.0.0", "1.45.3_30054"),
           ]
@@ -74,3 +76,67 @@ jobs:
           name: mbf-cover-qmods
           path: packages/*.qmod
           if-no-files-found: error
+      - name: Update existing release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import subprocess
+          import time
+          from urllib.error import URLError
+          from urllib.request import urlopen
+
+          repo = "${{ github.repository }}"
+          targets = [["v1.0.0","Holiday-Theme-Switcher-v1.0.0.qmod","f3a64372272170a0a01a03226083d715bd4e681eb08859de36fa8eb69f08e504"],["v1.0.0-1.45.3","Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod","892136e70aeb01e28a12987b659f3826f388638d73318d45b2233fa3c080a0ad"]]
+          
+          def api(*args):
+              return json.loads(subprocess.check_output(["gh", "api", *args]))
+
+          def rename(asset, name):
+              return api(f"repos/{repo}/releases/assets/{asset}", "-X", "PATCH", "-f", f"name={name}")
+
+          def verify_download(url, digest):
+              for attempt in range(5):
+                  try:
+                      with urlopen(f"{url}?verify={time.time_ns()}", timeout=120) as response:
+                          if hashlib.sha256(response.read()).hexdigest() == digest:
+                              return True
+                  except URLError:
+                      pass
+                  time.sleep(2)
+              return False
+
+          for tag, filename, old_digest in targets:
+              release = api(f"repos/{repo}/releases/tags/{tag}")
+              original = next(asset for asset in release["assets"] if asset["name"] == filename)
+              digest = hashlib.sha256((Path("packages") / filename).read_bytes()).hexdigest()
+              if original["digest"] == f"sha256:{digest}":
+                  print(f"{filename} already published")
+                  continue
+              assert original["digest"] == f"sha256:{old_digest}", f"Unexpected current asset for {filename}"
+              staging = f"mbf-staged-{filename}"
+              backup = f"mbf-previous-{filename}"
+              assert not {staging, backup}.intersection(asset["name"] for asset in release["assets"])
+              staged_path = Path("packages") / staging
+              (Path("packages") / filename).rename(staged_path)
+              subprocess.run(["gh", "release", "upload", tag, str(staged_path), "--repo", repo], check=True)
+              release = api(f"repos/{repo}/releases/tags/{tag}")
+              staged = next(asset for asset in release["assets"] if asset["name"] == staging)
+              assert staged["digest"] == f"sha256:{digest}"
+              rename(original["id"], backup)
+              promoted = False
+              try:
+                  published = rename(staged["id"], filename)
+                  promoted = True
+                  assert verify_download(published["browser_download_url"], digest), f"Public download mismatch for {filename}"
+              except Exception:
+                  if promoted:
+                      rename(staged["id"], staging)
+                  rename(original["id"], filename)
+                  raise
+              subprocess.run(["gh", "api", f"repos/{repo}/releases/assets/{original['id']}", "-X", "DELETE"], check=True)
+              print(f"Published and verified {filename}: sha256:{digest}")
+          PY
