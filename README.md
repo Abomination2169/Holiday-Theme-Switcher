@@ -29,7 +29,7 @@ Note: Development assisted with use of A.I. Please support talented artists and 
 | December 1–30 | Christmas Eve  |
 | December 31–January 31 | New Years |
 
-Manual selections stay selected until changed. A saved original Christmas selection opens Christmas Eve. Dynamic mode rechecks the calendar while outside gameplay.
+Manual selections stay selected until changed. A saved original Christmas selection opens Christmas Eve. Dynamic mode rechecks the calendar while outside gameplay. At startup, seasonal lighting and song-preview effects wait for the main menu.
 
 ## Installation and use
 
