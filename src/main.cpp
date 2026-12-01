@@ -55,6 +55,7 @@
 #include <algorithm>
 #include <cctype>
 #include <vector>
+#include <list>
 
 using namespace GlobalNamespace;
 using namespace UnityEngine;
@@ -64,6 +65,8 @@ static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
 enum class Theme { Default, Halloween, Thanksgiving, ChristmasEve, NewYears };
 static Theme currentTheme = Theme::Halloween;
 static bool dynamicMode = false;
+static bool startupMenuReady = false;
+static UnityW<SongPreviewPlayer> startupPreviewPlayer;
 
 namespace {
     safe_ptr<MeshRenderer*, true> menuFloor;
@@ -165,11 +168,11 @@ bool SeasonalAudio::IsHalloween() { return currentTheme == Theme::Halloween; }
 bool SeasonalAudio::IsChristmasEve() { return currentTheme == Theme::ChristmasEve; }
 bool SeasonalAudio::IsNewYears() { return currentTheme == Theme::NewYears; }
 struct LightRecord {
-    LightWithIdManager* manager;
+    SafePtrUnity<LightWithIdManager> manager;
     int id;
     Color original;
 };
-static std::vector<LightRecord> menuLights;
+static std::list<LightRecord> menuLights;
 static std::string recordedScene;
 static void RefreshLights();
 static Color ApplyTheme(Color original, int lightId) {
@@ -470,6 +473,12 @@ MAKE_HOOK_MATCH(SeasonalMenuDidActivate, &MainMenuViewController::DidActivate,
     RefreshThemeDecor();
     RefreshAutumnLeaves();
     if (currentTheme != Theme::ChristmasEve) RefreshLogoColors();
+    if (!startupMenuReady) {
+        startupMenuReady = true;
+        RefreshLights();
+        if (startupPreviewPlayer) SeasonalAudio::CaptureMenuPlayer(startupPreviewPlayer.ptr());
+        startupPreviewPlayer = nullptr;
+    }
     SeasonalAudio::EnterMenu(self);
     // Theme audio is applied only when explicitly changing themes, not every menu activation.
 }
@@ -477,6 +486,11 @@ MAKE_HOOK_MATCH(SeasonalMenuDidActivate, &MainMenuViewController::DidActivate,
 MAKE_HOOK_MATCH(SeasonalSongPlayerEnable, &SongPreviewPlayer::OnEnable,
     void, SongPreviewPlayer* self) {
     SeasonalSongPlayerEnable(self);
+    if (!startupMenuReady) {
+        if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+            startupPreviewPlayer = self;
+        return;
+    }
     SeasonalAudio::CaptureMenuPlayer(self);
     RestoreSelectedSnow();
     RestoreNewYearsPreviewDecor();
@@ -489,6 +503,10 @@ MAKE_HOOK_MATCH(SeasonalPreviewCrossfade,
     void, SongPreviewPlayer* self, UnityEngine::AudioClip* clip,
     float musicVolume, float startTime, float duration, bool isDefault,
     System::Action* callback) {
+    if (!startupMenuReady) {
+        SeasonalPreviewCrossfade(self, clip, musicVolume, startTime, duration, isDefault, callback);
+        return;
+    }
     const float adjustedStart = SeasonalAudio::AdjustPreviewStartTime(self, clip, startTime, isDefault);
     SeasonalPreviewCrossfade(self, clip, musicVolume, adjustedStart, duration, isDefault, callback);
     RestoreSelectedSnow();
@@ -518,16 +536,17 @@ MAKE_HOOK_MATCH(SeasonalMenuLighting, &LightWithIdManager::SetColorForId,
         recordedScene = sceneName;
     }
     // Keep the original input, never a color that has already been themed.
+    menuLights.remove_if([](const LightRecord& record) { return !record.manager; });
     auto found = std::find_if(menuLights.begin(), menuLights.end(),
         [self, lightId](const LightRecord& r) {
-            return r.manager == self && r.id == lightId;
+            return r.manager.ptr() == self && r.id == lightId;
         });
     if (found != menuLights.end()) {
         found->original = color;
     } else if (menuLights.size() < 256) {
         menuLights.push_back({self, lightId, color});
     }
-    SeasonalMenuLighting(self, lightId, ApplyTheme(color, lightId));
+    SeasonalMenuLighting(self, lightId, startupMenuReady ? ApplyTheme(color, lightId) : color);
 }
 
 static void RefreshLights() {
@@ -540,9 +559,10 @@ static void RefreshLights() {
     }
     // Invoke the original trampoline to avoid treating our own themed
     // output as a new source color in the hook.
+    menuLights.remove_if([](const LightRecord& record) { return !record.manager; });
     for (const auto& light : menuLights) {
         if (light.manager)
-            hook_SeasonalMenuLighting::SeasonalMenuLighting(light.manager, light.id, ApplyTheme(light.original, light.id));
+            hook_SeasonalMenuLighting::SeasonalMenuLighting(light.manager.ptr(), light.id, ApplyTheme(light.original, light.id));
     }
 }
 
