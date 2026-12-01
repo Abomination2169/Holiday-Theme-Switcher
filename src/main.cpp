@@ -168,7 +168,7 @@ bool SeasonalAudio::IsHalloween() { return currentTheme == Theme::Halloween; }
 bool SeasonalAudio::IsChristmasEve() { return currentTheme == Theme::ChristmasEve; }
 bool SeasonalAudio::IsNewYears() { return currentTheme == Theme::NewYears; }
 struct LightRecord {
-    SafePtrUnity<LightWithIdManager> manager;
+    safe_ptr<LightWithIdManager*, true> manager;
     int id;
     Color original;
 };
