@@ -13,9 +13,15 @@ jobs:
   package:
     runs-on: ubuntu-24.04
     steps:
+      - name: Download the validated cold-start builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46734949361 --repo "${{ github.repository }}" --name Holiday-Theme-Switcher-v1.0.0-QMOD --dir builds/v1.0.0
+          gh run download 46735945850 --repo "${{ github.repository }}" --name Holiday-Theme-Switcher-1.45.3-QMOD --dir builds/v1.0.0-1.45.3
       - name: Install Pillow
         run: sudo apt-get update && sudo apt-get install -y python3-pil
-      - name: Replace covers in the published packages and verify payloads
+      - name: Embed the approved cover in both corrected packages
         run: |
           /usr/bin/python3 - <<'PY'
           from copy import copy
@@ -45,8 +51,8 @@ jobs:
               png = io.BytesIO()
               cover.save(png, format="PNG")
               with urlopen(f"https://github.com/Abomination2169/{repo}/releases/download/{tag}/{filename}", timeout=120) as response:
-                  package = io.BytesIO(response.read())
-              (out / f"{filename}.sha256").write_text(hashlib.sha256(package.getbuffer()).hexdigest())
+                  (out / f"{filename}.sha256").write_text(hashlib.sha256(response.read()).hexdigest())
+              package = Path('builds', tag, 'SeasonalThemes.qmod')
               with ZipFile(package) as original:
                   manifest = json.loads(original.read("mod.json"))
                   assert (manifest["id"], manifest["version"], manifest["packageVersion"]) == (mod_id, version, game)
@@ -111,11 +117,13 @@ jobs:
                   time.sleep(2)
               return False
 
+          published_digests = {}
           for tag, filename in targets:
               old_digest = (Path("packages") / f"{filename}.sha256").read_text()
               release = api(f"repos/{repo}/releases/tags/{tag}")
               original = next(asset for asset in release["assets"] if asset["name"] == filename)
               digest = hashlib.sha256((Path("packages") / filename).read_bytes()).hexdigest()
+              published_digests[tag] = digest
               if original["digest"] == f"sha256:{digest}":
                   print(f"{filename} already published")
                   continue
@@ -141,4 +149,15 @@ jobs:
                   rename(original["id"], filename)
                   raise
               print(f"Published and verified {filename}: sha256:{digest}")
+          PY
+          # Clean up only after both canonical public downloads are verified.
+          for tag, filename in targets:
+              release = api(f"repos/{repo}/releases/tags/{tag}")
+              digest = published_digests[tag]
+              canonical = next(asset for asset in release["assets"] if asset["name"] == filename)
+              assert canonical["digest"] == f"sha256:{digest}"
+              for asset in release["assets"]:
+                  if asset["name"].startswith("mbf-previous-") and asset["name"].endswith(f"-{filename}"):
+                      subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{repo}/releases/assets/{asset['id']}"], check=True)
+                      print(f"Removed superseded asset {asset['name']}")
           PY
