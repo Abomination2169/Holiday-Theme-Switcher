@@ -149,7 +149,6 @@ jobs:
                   rename(original["id"], filename)
                   raise
               print(f"Published and verified {filename}: sha256:{digest}")
-          PY
           # Clean up only after both canonical public downloads are verified.
           for tag, filename in targets:
               release = api(f"repos/{repo}/releases/tags/{tag}")
