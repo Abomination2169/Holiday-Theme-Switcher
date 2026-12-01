@@ -19,6 +19,7 @@ jobs:
         run: |
           /usr/bin/python3 - <<'PY'
           from copy import copy
+          import hashlib
           import io
           import json
           from pathlib import Path
@@ -28,10 +29,8 @@ jobs:
           from PIL import Image, ImageOps
 
           switcher = "Holiday-Theme-Switcher"
-          art = {
-              switcher: ("b9a85da67253786e6d408c9935e0c4d2c6cd0607", "HolidayThemeSwitcher-README.png"),
-              "Thanksgiving-Theme": ("v1.0.1", "Cover.png"),
-          }
+          art_ref = "8f495e33354565399c7eceb183f381053a118522"
+          art_name = "Cover.png"
           releases = [
               (switcher, "v1.0.0", "Holiday-Theme-Switcher-v1.0.0.qmod", "seasonalthemes", "1.0.0", "1.40.8_7379"),
               (switcher, "v1.0.0-1.45.3", "Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod", "seasonalthemes", "1.0.0", "1.45.3_30054"),
@@ -40,7 +39,6 @@ jobs:
           out = Path("packages")
           out.mkdir()
           for repo, tag, filename, mod_id, version, game in releases:
-              art_ref, art_name = art[repo]
               with urlopen(f"https://raw.githubusercontent.com/Abomination2169/{repo}/{art_ref}/{art_name}", timeout=60) as response:
                   with Image.open(io.BytesIO(response.read())) as source:
                       cover = ImageOps.pad(source.convert("RGB"), size, method=Image.Resampling.LANCZOS, color="#14101e")
@@ -48,6 +46,7 @@ jobs:
               cover.save(png, format="PNG")
               with urlopen(f"https://github.com/Abomination2169/{repo}/releases/download/{tag}/{filename}", timeout=120) as response:
                   package = io.BytesIO(response.read())
+              (out / f"{filename}.sha256").write_text(hashlib.sha256(package.getbuffer()).hexdigest())
               with ZipFile(package) as original:
                   manifest = json.loads(original.read("mod.json"))
                   assert (manifest["id"], manifest["version"], manifest["packageVersion"]) == (mod_id, version, game)
@@ -65,7 +64,7 @@ jobs:
                       assert json.loads(updated.read("mod.json")) == manifest
                       with Image.open(io.BytesIO(updated.read(cover_name))) as embedded:
                           assert (embedded.format, embedded.mode, embedded.size) == ("PNG", "RGB", size)
-                          embedded.load()
+                          assert embedded.tobytes() == cover.tobytes()
                       for entry in original.infolist():
                           if entry.filename not in {"mod.json", cover_name}:
                               assert updated.read(entry.filename) == original.read(entry)
@@ -90,7 +89,10 @@ jobs:
           from urllib.request import urlopen
 
           repo = "${{ github.repository }}"
-          targets = [["v1.0.0","Holiday-Theme-Switcher-v1.0.0.qmod","f3a64372272170a0a01a03226083d715bd4e681eb08859de36fa8eb69f08e504"],["v1.0.0-1.45.3","Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod","892136e70aeb01e28a12987b659f3826f388638d73318d45b2233fa3c080a0ad"]]
+          targets = [
+              ("v1.0.0", "Holiday-Theme-Switcher-v1.0.0.qmod"),
+              ("v1.0.0-1.45.3", "Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod"),
+          ]
           
           def api(*args):
               return json.loads(subprocess.check_output(["gh", "api", *args]))
@@ -109,7 +111,8 @@ jobs:
                   time.sleep(2)
               return False
 
-          for tag, filename, old_digest in targets:
+          for tag, filename in targets:
+              old_digest = (Path("packages") / f"{filename}.sha256").read_text()
               release = api(f"repos/{repo}/releases/tags/{tag}")
               original = next(asset for asset in release["assets"] if asset["name"] == filename)
               digest = hashlib.sha256((Path("packages") / filename).read_bytes()).hexdigest()
@@ -118,7 +121,7 @@ jobs:
                   continue
               assert original["digest"] == f"sha256:{old_digest}", f"Unexpected current asset for {filename}"
               staging = f"mbf-staged-{filename}"
-              backup = f"mbf-previous-{filename}"
+              backup = f"mbf-previous-{old_digest[:12]}-{filename}"
               assert not {staging, backup}.intersection(asset["name"] for asset in release["assets"])
               staged_path = Path("packages") / staging
               (Path("packages") / filename).rename(staged_path)
@@ -137,6 +140,5 @@ jobs:
                       rename(staged["id"], staging)
                   rename(original["id"], filename)
                   raise
-              subprocess.run(["gh", "api", f"repos/{repo}/releases/assets/{original['id']}", "-X", "DELETE"], check=True)
               print(f"Published and verified {filename}: sha256:{digest}")
           PY
