@@ -26,7 +26,7 @@ jobs:
           branches=(main release/beat-saber-1.45.3)
           shas=(1ebd74084a6b8d1f213795f4d0d78e2735beb8fe e682312ce9eb60d2b4aa6b2f3a9e5126742c7986)
           artifacts=(Holiday-Theme-Switcher-v1.0.0-QMOD Holiday-Theme-Switcher-1.45.3-QMOD)
-          packages=(1.40.8_7379 1.45.3)
+          packages=(1.40.8_7379 1.45.3_30054)
           for i in 0 1; do
             sha="${shas[i]}"
             branch="${branches[i]}"
