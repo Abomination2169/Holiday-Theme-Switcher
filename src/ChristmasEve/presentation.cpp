@@ -12,6 +12,7 @@
 #include "UnityEngine/Object.hpp"
 #include "UnityEngine/Transform.hpp"
 #include "UnityEngine/SpriteRenderer.hpp"
+#include "UnityEngine/ParticleSystemRenderer.hpp"
 #include "UnityEngine/Vector2.hpp"
 #include "UnityEngine/Vector3.hpp"
 #include "UnityEngine/MonoBehaviour.hpp"
@@ -37,6 +38,23 @@ namespace ChristmasEve {
 
     namespace {
         SafePtrUnity<UnityEngine::GameObject> solidE, solidENeon, originalFlicker, originalNeon;
+        std::vector<SafePtrUnity<UnityEngine::ParticleSystemRenderer>> mutedStockESparks;
+
+        void RestoreStockESparks() {
+            for (auto& renderer : mutedStockESparks) {
+                if (renderer) renderer->set_enabled(true);
+            }
+            mutedStockESparks.clear();
+        }
+
+        void MuteStockESparksOn(UnityEngine::GameObject* object) {
+            for (auto* renderer : object->GetComponentsInChildren<UnityEngine::ParticleSystemRenderer*>(true)) {
+                if (!renderer || !renderer->get_enabled()) continue;
+                mutedStockESparks.emplace_back(renderer);
+                renderer->set_enabled(false);
+            }
+        }
+
         float nextSolidERetry = 0.0f;
         float stockELightWaitUntil = 0.0f;
 
@@ -164,6 +182,7 @@ namespace ChristmasEve {
 
         void ReplaceFlickeringE() {
             if (solidE) return;
+            MuteStockESparks();
             auto stockE = UnityEngine::GameObject::Find("EFlickering");
             auto stockNeon = UnityEngine::GameObject::Find("ENeon");
             auto* sprite = stockE ? stockE->GetComponentInChildren<UnityEngine::SpriteRenderer*>(true) : nullptr;
@@ -186,7 +205,10 @@ namespace ChristmasEve {
                     INFO("[SolidE] Stock E lit; copying the active visual");
                 }
             }
-            if (InstallStockE()) return;
+            if (InstallStockE()) {
+                RestoreStockESparks();
+                return;
+            }
             // Restore the original canvas placement that produced a visible thin E in Quest.
             auto flickeringE = UnityEngine::GameObject::Find("EFlickering");
             if (!flickeringE || !flickeringE->transform) { INFO("[SolidE] EFlickering anchor not found"); return; }
@@ -394,6 +416,13 @@ namespace ChristmasEve {
         }
     }
 
+    void MuteStockESparks() {
+        for (const char* name : {"EFlickering", "ENeon"}) {
+            auto object = UnityEngine::GameObject::Find(name);
+            if (object) MuteStockESparksOn(object.ptr());
+        }
+    }
+
     void ShowDecor() {
         // Capture while EFlickering is active; the E replacement hides it next.
         auto garlandAnchor = UnityEngine::GameObject::Find("EFlickering");
@@ -415,6 +444,7 @@ namespace ChristmasEve {
     }
 
     void HideDecor() {
+        RestoreStockESparks();
         nextSolidERetry = 0.0f;
         stockELightWaitUntil = 0.0f;
         if (solidENeon) {
