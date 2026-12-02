@@ -1,5 +1,6 @@
 #pragma once
 namespace ChristmasEve {
+void MuteStockESparks();
 void ShowDecor();
 void HideDecor();
 void MaintainMenuE();

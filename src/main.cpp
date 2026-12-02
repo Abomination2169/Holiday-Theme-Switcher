@@ -521,6 +521,13 @@ static void LoadTheme() {
     }
 }
 
+MAKE_HOOK_MATCH(SeasonalLogoFlickerStart, &FlickeringNeonSign::Start, void, FlickeringNeonSign* self) {
+    SeasonalLogoFlickerStart(self);
+    if (!startupMenuReady && currentTheme == Theme::ChristmasEve &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        ChristmasEve::MuteStockESparks();
+}
+
 MAKE_HOOK_MATCH(SeasonalMenuDidActivate, &MainMenuViewController::DidActivate,
     void, MainMenuViewController* self, bool firstActivation,
     bool addedToHierarchy, bool screenSystemEnabling) {
@@ -825,6 +832,7 @@ extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
     i2c::functions::initialize();
     custom_types::Register::AutoRegister();
     LoadTheme();
+    INSTALL_HOOK(PaperLogger, SeasonalLogoFlickerStart);
     INSTALL_HOOK(PaperLogger, SeasonalMenuDidActivate);
     INSTALL_HOOK(PaperLogger, SeasonalMenuLighting);
     INSTALL_HOOK(PaperLogger, SeasonalResultsInit);
