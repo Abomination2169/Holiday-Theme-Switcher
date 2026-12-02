@@ -49,6 +49,7 @@
 #include "paper2_scotland2/shared/logger.hpp"
 #include "bsml/shared/BSML.hpp"
 #include <fstream>
+#include <cstdio>
 #include <ctime>
 #include <sys/stat.h>
 #include <string>
@@ -66,7 +67,8 @@ enum class Theme { Default, Halloween, Thanksgiving, ChristmasEve, NewYears };
 static Theme currentTheme = Theme::Halloween;
 static bool dynamicMode = false;
 static bool startupMenuReady = false;
-static bool hasSavedManualTheme = false;
+static Theme startupWarningTheme = Theme::Default;
+static Theme lastSavedDynamicTheme = Theme::Default;
 static UnityW<SongPreviewPlayer> startupPreviewPlayer;
 
 namespace {
@@ -176,10 +178,10 @@ struct LightRecord {
 static std::list<LightRecord> menuLights;
 static std::string recordedScene;
 static void RefreshLights();
-static Color ApplyTheme(Color original, int lightId) {
-    if (currentTheme == Theme::Default) return original;
-    if (currentTheme == Theme::ChristmasEve) return Color(1.0f, 1.0f, 1.0f, original.a);
-    if (currentTheme == Theme::NewYears) {
+static Color ApplyTheme(Color original, int lightId, Theme theme) {
+    if (theme == Theme::Default) return original;
+    if (theme == Theme::ChristmasEve) return Color(1.0f, 1.0f, 1.0f, original.a);
+    if (theme == Theme::NewYears) {
         // New Year's menu lighting uses a neutral base; decorations and audio are managed separately.
         constexpr float blend = 0.52f;
         const Color navy(0.035f, 0.095f, 0.31f, original.a);
@@ -188,7 +190,7 @@ static Color ApplyTheme(Color original, int lightId) {
                      original.b * (1.f - blend) + navy.b * blend, original.a);
     }
     const bool even = (lightId % 2 == 0);
-    const Color tint = currentTheme == Theme::Halloween
+    const Color tint = theme == Theme::Halloween
         ? (even ? Color(1.0f, 0.22f, 0.025f, original.a) : Color(0.52f, 0.08f, 0.95f, original.a))
         : (even ? Color(1.0f, 0.34f, 0.055f, original.a) : Color(1.0f, 0.69f, 0.16f, original.a));
     constexpr float blend = 0.70f;
@@ -404,19 +406,61 @@ static void SaveThemeSelection(const char* value) {
     if (out.good()) out << value << "\n";
 }
 
+struct ThemeSelection {
+    Theme theme;
+    const char* name;
+};
+
+static constexpr ThemeSelection themeSelections[] = {
+    {Theme::Default, "default"},
+    {Theme::Halloween, "halloween"},
+    {Theme::Thanksgiving, "thanksgiving"},
+    {Theme::ChristmasEve, "christmaseve"},
+    {Theme::NewYears, "newyears"},
+};
+
+static constexpr auto dynamicThemeCachePath =
+    "/sdcard/ModData/com.beatgames.beatsaber/Mods/SeasonalThemes/dynamic-warning-theme.txt";
+static constexpr auto dynamicThemeCacheTempPath =
+    "/sdcard/ModData/com.beatgames.beatsaber/Mods/SeasonalThemes/dynamic-warning-theme.tmp";
+
+static Theme LoadDynamicWarningTheme() {
+    std::ifstream file(dynamicThemeCachePath);
+    std::string name;
+    std::getline(file, name);
+    for (const auto& selection : themeSelections)
+        if (name == selection.name) return selection.theme;
+    return Theme::Default;
+}
+
+static void SaveDynamicWarningTheme() {
+    if (!startupMenuReady || !dynamicMode || currentTheme == lastSavedDynamicTheme) return;
+    for (const auto& selection : themeSelections) {
+        if (selection.theme != currentTheme) continue;
+        std::ofstream file(dynamicThemeCacheTempPath, std::ios::trunc);
+        file << selection.name << "\n";
+        file.close();
+        if (file && std::rename(dynamicThemeCacheTempPath, dynamicThemeCachePath) == 0)
+            lastSavedDynamicTheme = currentTheme;
+        return;
+    }
+}
+
 static void ChooseTheme(Theme theme) {
     dynamicMode = false;
     ApplySelectedTheme(theme);
-    SaveThemeSelection(theme == Theme::Halloween ? "halloween" :
-        theme == Theme::Thanksgiving ? "thanksgiving" :
-        theme == Theme::ChristmasEve ? "christmaseve" :
-        theme == Theme::NewYears ? "newyears" : "default");
+    for (const auto& selection : themeSelections) {
+        if (selection.theme != theme) continue;
+        SaveThemeSelection(selection.name);
+        return;
+    }
 }
 
 static void ChooseDynamic() {
     dynamicMode = true;
     SaveThemeSelection("dynamic");
     ApplySelectedTheme(CalendarTheme());
+    SaveDynamicWarningTheme();
 }
 
 // Called by the already persistent menu ticker; does not touch manual selections.
@@ -430,6 +474,7 @@ void SeasonalCalendarTick() {
     const auto scene = UnityEngine::SceneManagement::SceneManager::GetActiveScene();
     if (const_cast<UnityEngine::SceneManagement::Scene&>(scene).get_name() == "GameCore") return;
     ApplySelectedTheme(CalendarTheme());
+    SaveDynamicWarningTheme();
 }
 
 static void SeasonalSettings(HMUI::ViewController* self, bool firstActivation,
@@ -457,14 +502,20 @@ static void LoadTheme() {
     std::getline(file, value);
     std::transform(value.begin(), value.end(), value.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (value == "dynamic") { dynamicMode = true; currentTheme = CalendarTheme(); }
-    else if (value == "default") { dynamicMode = false; currentTheme = Theme::Default; }
-    else if (value == "halloween") { dynamicMode = false; currentTheme = Theme::Halloween; }
-    else if (value == "thanksgiving") { dynamicMode = false; currentTheme = Theme::Thanksgiving; }
-    else if (value == "christmas" || value == "christmaseve") { dynamicMode = false; currentTheme = Theme::ChristmasEve; }
-    else if (value == "newyears") { dynamicMode = false; currentTheme = Theme::NewYears; }
-    else return;
-    hasSavedManualTheme = !dynamicMode && currentTheme != Theme::Default;
+    if (value == "dynamic") {
+        dynamicMode = true;
+        currentTheme = CalendarTheme();
+        lastSavedDynamicTheme = LoadDynamicWarningTheme();
+        startupWarningTheme = lastSavedDynamicTheme;
+        return;
+    }
+    if (value == "christmas") value = "christmaseve";
+    for (const auto& selection : themeSelections) {
+        if (value != selection.name) continue;
+        currentTheme = selection.theme;
+        startupWarningTheme = selection.theme;
+        return;
+    }
 }
 
 MAKE_HOOK_MATCH(SeasonalMenuDidActivate, &MainMenuViewController::DidActivate,
@@ -483,6 +534,7 @@ MAKE_HOOK_MATCH(SeasonalMenuDidActivate, &MainMenuViewController::DidActivate,
         startupPreviewPlayer = nullptr;
     }
     SeasonalAudio::EnterMenu(self);
+    SaveDynamicWarningTheme();
     // Theme audio is applied only when explicitly changing themes, not every menu activation.
 }
 
@@ -549,9 +601,9 @@ MAKE_HOOK_MATCH(SeasonalMenuLighting, &LightWithIdManager::SetColorForId,
     } else if (menuLights.size() < 256) {
         menuLights.push_back({self, lightId, color});
     }
-    // The warning can use saved manual colors while preview effects wait for the menu.
-    const bool useThemeColors = startupMenuReady || hasSavedManualTheme;
-    SeasonalMenuLighting(self, lightId, useThemeColors ? ApplyTheme(color, lightId) : color);
+    // The startup palette is independent of the theme waiting for the menu.
+    const Theme lightTheme = startupMenuReady ? currentTheme : startupWarningTheme;
+    SeasonalMenuLighting(self, lightId, ApplyTheme(color, lightId, lightTheme));
 }
 
 static void RefreshLights() {
@@ -567,7 +619,7 @@ static void RefreshLights() {
     menuLights.remove_if([](const LightRecord& record) { return !record.manager; });
     for (const auto& light : menuLights) {
         if (light.manager)
-            hook_SeasonalMenuLighting::SeasonalMenuLighting(light.manager.ptr(), light.id, ApplyTheme(light.original, light.id));
+            hook_SeasonalMenuLighting::SeasonalMenuLighting(light.manager.ptr(), light.id, ApplyTheme(light.original, light.id, currentTheme));
     }
 }
 
