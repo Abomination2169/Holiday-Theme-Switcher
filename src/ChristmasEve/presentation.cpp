@@ -6,8 +6,11 @@
 #include "bsml/shared/Helpers/utilities.hpp"
 
 #include "GlobalNamespace/TubeBloomPrePassLight.hpp"
+#include "GlobalNamespace/FlickeringNeonSign.hpp"
 #include "UnityEngine/Color.hpp"
 #include "UnityEngine/GameObject.hpp"
+#include "UnityEngine/Object.hpp"
+#include "UnityEngine/Transform.hpp"
 #include "UnityEngine/SpriteRenderer.hpp"
 #include "UnityEngine/Vector2.hpp"
 #include "UnityEngine/Vector3.hpp"
@@ -18,6 +21,7 @@
 #include "custom-types/shared/macros.hpp"
 #include <array>
 #include <cmath>
+#include <vector>
 
 DECLARE_CLASS_CODEGEN(ChristmasEve, GarlandSparkleController, UnityEngine::MonoBehaviour) {
     DECLARE_INSTANCE_METHOD(void, Update);
@@ -32,9 +36,157 @@ namespace ChristmasEve {
 namespace ChristmasEve {
 
     namespace {
-        SafePtrUnity<UnityEngine::GameObject> solidE, originalFlicker, originalNeon;
+        SafePtrUnity<UnityEngine::GameObject> solidE, solidENeon, originalFlicker, originalNeon;
+        float nextSolidERetry = 0.0f;
+        float stockELightWaitUntil = 0.0f;
+
+        void CopyLogoTransform(UnityEngine::Transform* target, UnityEngine::Transform* source) {
+            target->localPosition = source->localPosition;
+            target->localRotation = source->localRotation;
+            target->localScale = source->localScale;
+        }
+
+        UnityEngine::Transform* MirrorEPath(UnityEngine::Transform* source,
+                                             UnityEngine::Transform* anchor,
+                                             UnityEngine::Transform* target) {
+            std::vector<UnityEngine::Transform*> path;
+            auto* current = source;
+            for (; current && current != anchor; current = current->get_parent().ptr()) {
+                path.push_back(current);
+            }
+            if (current != anchor) return nullptr;
+
+            for (auto it = path.rbegin(); it != path.rend(); ++it) {
+                auto* node = UnityEngine::GameObject::New_ctor("ChristmasSolidEVisual");
+                if (!node) return nullptr;
+                auto child = node->get_transform();
+                child->SetParent(target, false);
+                CopyLogoTransform(child.ptr(), *it);
+                target = child.ptr();
+            }
+            return target;
+        }
+
+        bool InstallStockE() {
+            if (solidE) return true;
+            auto flickeringE = UnityEngine::GameObject::Find("EFlickering");
+            if (!flickeringE) {
+                INFO("[SolidE] Stock E anchor missing");
+                return false;
+            }
+            auto anchor = flickeringE->get_transform();
+            if (!anchor || !anchor->parent) {
+                INFO("[SolidE] Stock E anchor has no logo parent");
+                return false;
+            }
+            auto* source = flickeringE->GetComponentInChildren<UnityEngine::SpriteRenderer*>(true);
+            if (!source || !source->get_sprite()) {
+                INFO("[SolidE] Stock E sprite unavailable");
+                return false;
+            }
+
+            auto neon = UnityEngine::GameObject::Find("ENeon");
+            if (!neon || !neon->GetComponent<GlobalNamespace::TubeBloomPrePassLight*>()) {
+                INFO("[SolidE] Stock E neon or bloom component missing");
+                return false;
+            }
+            if (neon->GetComponentInChildren<GlobalNamespace::FlickeringNeonSign*>(true)) {
+                INFO("[SolidE] Stock E neon contains the flicker controller");
+                return false;
+            }
+            auto neonTransform = neon->get_transform();
+            auto neonParent = neonTransform->get_parent();
+            if (!neonParent) {
+                INFO("[SolidE] Stock E neon has no parent");
+                return false;
+            }
+            const bool neonUnderFlicker = neonTransform->IsChildOf(anchor.ptr());
+
+            auto* replacement = UnityEngine::GameObject::New_ctor("ChristmasSolidE");
+            if (!replacement) return false;
+            replacement->SetActive(false);
+            auto target = replacement->get_transform();
+            target->SetParent(anchor->parent, false);
+            CopyLogoTransform(target.ptr(), anchor.ptr());
+
+            auto spriteTransform = source->get_transform();
+            auto* spriteTarget = MirrorEPath(spriteTransform.ptr(), anchor.ptr(), target.ptr());
+            auto* neonTarget = neonUnderFlicker
+                ? MirrorEPath(neonParent.ptr(), anchor.ptr(), target.ptr()) : neonParent.ptr();
+            if (!spriteTarget || !neonTarget) {
+                INFO("[SolidE] Could not mirror the stock E transform hierarchy");
+                UnityEngine::GameObject::Destroy(replacement);
+                return false;
+            }
+            auto rendererObject = spriteTarget->get_gameObject();
+
+            // Create only the renderer so the stock flicker component never drives this E.
+            auto* renderer = rendererObject->AddComponent<UnityEngine::SpriteRenderer*>();
+            if (!renderer) {
+                UnityEngine::GameObject::Destroy(replacement);
+                return false;
+            }
+            rendererObject->set_layer(source->get_gameObject()->get_layer());
+            renderer->set_sprite(source->get_sprite());
+            renderer->set_sharedMaterial(source->get_sharedMaterial());
+            renderer->set_flipX(source->get_flipX());
+            renderer->set_flipY(source->get_flipY());
+            renderer->set_sortingLayerID(source->get_sortingLayerID());
+            renderer->set_sortingOrder(source->get_sortingOrder());
+            renderer->set_color(UnityEngine::Color(227.f / 255.f, 38.f / 255.f, 54.f / 255.f, 1.f));
+
+            // Clone the complete neon visual so its mesh and bloom bindings come across together.
+            // For the nested stock neon, instantiate directly into the inactive replacement.
+            // Its bloom should register only after the original E has been hidden.
+            auto neonCopy = neonUnderFlicker
+                ? UnityEngine::Object::Instantiate<UnityEngine::GameObject*>(neon.ptr(), neonTarget, false)
+                : UnityEngine::GameObject::Instantiate(neon.ptr());
+            if (!neonCopy) {
+                UnityEngine::GameObject::Destroy(replacement);
+                return false;
+            }
+            neonCopy->name = "ChristmasSolidENeon";
+            auto neonCopyTransform = neonCopy->get_transform();
+            if (!neonUnderFlicker) neonCopyTransform->SetParent(neonTarget, false);
+            CopyLogoTransform(neonCopyTransform.ptr(), neonTransform.ptr());
+            neonCopy->GetComponent<GlobalNamespace::TubeBloomPrePassLight*>()->set_color(renderer->get_color());
+
+            solidE = replacement;
+            if (!neonUnderFlicker) solidENeon = neonCopy;
+            originalFlicker = flickeringE.ptr();
+            originalNeon = neon.ptr();
+            neon->SetActive(false);
+            flickeringE->SetActive(false);
+            replacement->SetActive(true);
+            INFO("[SolidE] Stock E sprite and neon geometry installed (nested neon={})", neonUnderFlicker);
+            return true;
+        }
 
         void ReplaceFlickeringE() {
+            if (solidE) return;
+            auto stockE = UnityEngine::GameObject::Find("EFlickering");
+            auto stockNeon = UnityEngine::GameObject::Find("ENeon");
+            auto* sprite = stockE ? stockE->GetComponentInChildren<UnityEngine::SpriteRenderer*>(true) : nullptr;
+            auto* bloom = stockNeon ? stockNeon->GetComponent<GlobalNamespace::TubeBloomPrePassLight*>() : nullptr;
+            if (sprite && bloom) {
+                const auto spriteColor = sprite->get_color();
+                const auto neonColor = bloom->get_color();
+                const bool lit = sprite->get_enabled() && bloom->get_enabled() &&
+                    spriteColor.a > 0.1f && neonColor.a > 0.1f &&
+                    spriteColor.r > 0.35f && neonColor.r > 0.35f;
+                if (!lit) {
+                    const float now = UnityEngine::Time::get_realtimeSinceStartup();
+                    if (stockELightWaitUntil == 0.0f) {
+                        stockELightWaitUntil = now + 1.5f;
+                        INFO("[SolidE] Waiting for the stock E to light before copying");
+                    }
+                    if (now < stockELightWaitUntil) return;
+                    INFO("[SolidE] Stock E lit-state wait expired");
+                } else if (stockELightWaitUntil != 0.0f) {
+                    INFO("[SolidE] Stock E lit; copying the active visual");
+                }
+            }
+            if (InstallStockE()) return;
             // Restore the original canvas placement that produced a visible thin E in Quest.
             auto flickeringE = UnityEngine::GameObject::Find("EFlickering");
             if (!flickeringE || !flickeringE->transform) { INFO("[SolidE] EFlickering anchor not found"); return; }
@@ -254,10 +406,28 @@ namespace ChristmasEve {
         InstallChristmasGarland(garlandParent, garlandPosition);
         InstallChristmasSideDecorations(garlandParent, garlandPosition);
     }
+    void MaintainMenuE() {
+        if (solidE) return;
+        const float now = UnityEngine::Time::get_realtimeSinceStartup();
+        if (now < nextSolidERetry) return;
+        nextSolidERetry = now + 0.25f;
+        if (UnityEngine::GameObject::Find("EFlickering")) ReplaceFlickeringE();
+    }
+
     void HideDecor() {
+        nextSolidERetry = 0.0f;
+        stockELightWaitUntil = 0.0f;
+        if (solidENeon) {
+            solidENeon->SetActive(false);
+            UnityEngine::GameObject::Destroy(solidENeon.ptr());
+            solidENeon = nullptr;
+        }
         if (christmasGarland) UnityEngine::GameObject::Destroy(christmasGarland.ptr());
         if (christmasSideDecorations) UnityEngine::GameObject::Destroy(christmasSideDecorations.ptr());
-        if (solidE) UnityEngine::GameObject::Destroy(solidE.ptr());
+        if (solidE) {
+            solidE->SetActive(false);
+            UnityEngine::GameObject::Destroy(solidE.ptr());
+        }
         christmasGarland = nullptr;
         christmasSideDecorations = nullptr;
         solidE = nullptr;
