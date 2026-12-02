@@ -2,6 +2,7 @@
 namespace ChristmasEve {
 void ShowDecor();
 void HideDecor();
+void MaintainMenuE();
 namespace aurora {
 void PreviewMenu();
 void BeginResults();

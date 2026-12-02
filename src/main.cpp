@@ -104,6 +104,9 @@ DECLARE_CLASS_CODEGEN(SeasonalThemes, FloorRendererSample, UnityEngine::MonoBeha
 DEFINE_TYPE(SeasonalThemes, FloorRendererSample);
 
 void SeasonalThemes::FloorRendererSample::LateUpdate() {
+    if (startupMenuReady && currentTheme == Theme::ChristmasEve &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        ChristmasEve::MaintainMenuE();
     if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name == "GameCore") {
         if (!floorRestorationActive) loggedFloorRestore = false;
         floorRestorationActive = true;
