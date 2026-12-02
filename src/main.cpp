@@ -66,6 +66,7 @@ enum class Theme { Default, Halloween, Thanksgiving, ChristmasEve, NewYears };
 static Theme currentTheme = Theme::Halloween;
 static bool dynamicMode = false;
 static bool startupMenuReady = false;
+static bool hasSavedManualTheme = false;
 static UnityW<SongPreviewPlayer> startupPreviewPlayer;
 
 namespace {
@@ -462,6 +463,8 @@ static void LoadTheme() {
     else if (value == "thanksgiving") { dynamicMode = false; currentTheme = Theme::Thanksgiving; }
     else if (value == "christmas" || value == "christmaseve") { dynamicMode = false; currentTheme = Theme::ChristmasEve; }
     else if (value == "newyears") { dynamicMode = false; currentTheme = Theme::NewYears; }
+    else return;
+    hasSavedManualTheme = !dynamicMode && currentTheme != Theme::Default;
 }
 
 MAKE_HOOK_MATCH(SeasonalMenuDidActivate, &MainMenuViewController::DidActivate,
@@ -546,7 +549,9 @@ MAKE_HOOK_MATCH(SeasonalMenuLighting, &LightWithIdManager::SetColorForId,
     } else if (menuLights.size() < 256) {
         menuLights.push_back({self, lightId, color});
     }
-    SeasonalMenuLighting(self, lightId, startupMenuReady ? ApplyTheme(color, lightId) : color);
+    // The warning can use saved manual colors while preview effects wait for the menu.
+    const bool useThemeColors = startupMenuReady || hasSavedManualTheme;
+    SeasonalMenuLighting(self, lightId, useThemeColors ? ApplyTheme(color, lightId) : color);
 }
 
 static void RefreshLights() {
