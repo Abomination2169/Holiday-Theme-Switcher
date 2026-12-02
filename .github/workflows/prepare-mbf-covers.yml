@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 46734949361 --repo "${{ github.repository }}" --name Holiday-Theme-Switcher-v1.0.0-QMOD --dir builds/v1.0.0
-          gh run download 46735945850 --repo "${{ github.repository }}" --name Holiday-Theme-Switcher-1.45.3-QMOD --dir builds/v1.0.0-1.45.3
+          gh run download 46824402686 --repo "${{ github.repository }}" --name Holiday-Theme-Switcher-v1.0.0-QMOD --dir builds/v1.0.0
+          gh run download 46824405892 --repo "${{ github.repository }}" --name Holiday-Theme-Switcher-1.45.3-QMOD --dir builds/v1.0.0-1.45.3
       - name: Install Pillow
         run: sudo apt-get update && sudo apt-get install -y python3-pil
       - name: Embed the approved cover in both corrected packages
