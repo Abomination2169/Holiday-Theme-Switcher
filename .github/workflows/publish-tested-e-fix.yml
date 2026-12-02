@@ -1,0 +1,85 @@
+name: Publish tested Holiday Theme Switcher v1.0.0 QMODs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-tested-e-fix.yml]
+permissions:
+  actions: read
+  contents: write
+concurrency: switcher-v1-0-0-assets
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Find and verify both approved builds, then replace their release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          repo="repos/$GH_REPO"
+          tags=(v1.0.0 v1.0.0-1.45.3)
+          branches=(main release/beat-saber-1.45.3)
+          shas=(1ebd74084a6b8d1f213795f4d0d78e2735beb8fe e682312ce9eb60d2b4aa6b2f3a9e5126742c7986)
+          artifacts=(Holiday-Theme-Switcher-v1.0.0-QMOD Holiday-Theme-Switcher-1.45.3-QMOD)
+          packages=(1.40.8_7379 1.45.3)
+          for i in 0 1; do
+            sha="${shas[i]}"
+            branch="${branches[i]}"
+            artifact_name="${artifacts[i]}"
+            run=$(gh api -X GET "$repo/actions/workflows/build-qmod.yml/runs" -f head_sha="$sha" -f branch="$branch" -f status=success | jq -er --arg sha "$sha" --arg branch "$branch" '.workflow_runs | map(select(.head_sha == $sha and .head_branch == $branch and .conclusion == "success")) | first | .id')
+            artifact=$(gh api "$repo/actions/runs/$run/artifacts" | jq -ce --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false)] | if length == 1 then .[0] else error("Expected one verified build artifact") end')
+            artifact_id=$(jq -r '.id' <<< "$artifact")
+            archive="tested-switcher-$i.zip"
+            gh api "$repo/actions/artifacts/$artifact_id/zip" > "$archive"
+            archive_digest=$(jq -er '.digest | select(startswith("sha256:")) | ltrimstr("sha256:")' <<< "$artifact")
+            echo "$archive_digest  $archive" | sha256sum -c
+            python3 - "$archive" "${packages[i]}" "tested-switcher-$i-staged" <<'PY'
+          import io, json, pathlib, sys, zipfile
+          archive, game_version, output = sys.argv[1:]
+          with zipfile.ZipFile(archive) as artifact:
+              members = [name for name in artifact.namelist() if name.lower().endswith('.qmod')]
+              assert len(members) == 1, members
+              data = artifact.read(members[0])
+          with zipfile.ZipFile(io.BytesIO(data)) as qmod:
+              assert qmod.testzip() is None
+              manifest = json.loads(qmod.read('mod.json'))
+              assert manifest['id'] == 'seasonalthemes' and manifest['version'] == '1.0.0', manifest
+              assert manifest['packageVersion'] == game_version, manifest['packageVersion']
+          pathlib.Path(output).write_bytes(data)
+          PY
+            echo "Verified $branch at $sha from Actions run $run"
+          done
+          for i in 0 1; do
+            tag="${tags[i]}"
+            release=$(gh api "$repo/releases/tags/$tag")
+            jq -e '.draft == false and .prerelease == false' <<< "$release" >/dev/null
+            jq -ce '[.assets[] | select(.name | ascii_downcase | endswith(".qmod"))] | if length == 1 then .[0] else error("Expected exactly one existing release QMOD") end' <<< "$release" > "existing-$i.json"
+          done
+          for i in 0 1; do
+            tag="${tags[i]}"
+            staged="tested-switcher-$i-staged"
+            backup="tested-switcher-$i-superseded"
+            old_id=$(jq -r '.id' "existing-$i.json")
+            name=$(jq -r '.name' "existing-$i.json")
+            label=$(jq -r '.label // ""' "existing-$i.json")
+            digest=sha256:$(sha256sum "$staged" | cut -d' ' -f1)
+            if [[ $(jq -r '.digest' "existing-$i.json") == "$digest" ]]; then
+              gh api "$repo/releases/assets/$old_id" --jq '.browser_download_url'
+              continue
+            fi
+            gh release upload "$tag" "$staged"
+            new_id=$(gh api "$repo/releases/tags/$tag" | jq -er --arg name "$staged" --arg digest "$digest" '.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest) | .id')
+            gh api --method PATCH "$repo/releases/assets/$old_id" -f name="$backup" >/dev/null
+            if ! gh api --method PATCH "$repo/releases/assets/$new_id" -f name="$name" -f label="$label" >/dev/null; then
+              gh api --method PATCH "$repo/releases/assets/$old_id" -f name="$name" -f label="$label" >/dev/null
+              exit 1
+            fi
+            gh api "$repo/releases/assets/$new_id" | jq -e --arg name "$name" --arg digest "$digest" '.name == $name and .digest == $digest' >/dev/null
+            gh api --method DELETE "$repo/releases/assets/$old_id"
+            gh api "$repo/releases/assets/$new_id" --jq '.browser_download_url'
+          done
