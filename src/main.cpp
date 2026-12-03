@@ -297,8 +297,9 @@ static void ClearThemeDecor() {
 static void RefreshLogoColors();
 
 static void ActivateNewYearsMenuDecor() {
-    // Match the standalone menu activation order.
-    NewYears::fireworks::Create();
+    // Match the standalone menu activation order outside gameplay.
+    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        NewYears::fireworks::Create();
     NewYears::ball::Create();
     NewYears::confetti::CreateConfetti();
     newYearsConfettiNeedsPreviewRestore = false;
@@ -709,8 +710,12 @@ namespace {
     }
 
     void PrepareResultsFireworks(LevelCompletionResults* result) {
-        if (replaceResultsFireworks || !IsCelebrationResult(result) ||
-            (currentTheme != Theme::Halloween && currentTheme != Theme::ChristmasEve)) return;
+        if (replaceResultsFireworks || !result) return;
+        const bool newYearsFailure = currentTheme == Theme::NewYears &&
+            result->__cordl_internal_get_levelEndStateType() == LevelCompletionResults::LevelEndStateType::Failed;
+        const bool seasonalReplacement = (currentTheme == Theme::Halloween || currentTheme == Theme::ChristmasEve) &&
+            IsCelebrationResult(result);
+        if (!newYearsFailure && !seasonalReplacement) return;
         replaceResultsFireworks = true;
         for (auto* controller : Resources::FindObjectsOfTypeAll<FireworkItemController*>()) {
             SuppressFirework(controller);
