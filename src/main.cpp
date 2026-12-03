@@ -813,7 +813,10 @@ MAKE_HOOK_MATCH(SeasonalResultsOpen, &ResultsViewController::DidActivate,
     SeasonalResultsOpen(self, first, added, enabling);
     if (!added || !IsCelebrationResult(result)) return;
     if (currentTheme == Theme::ChristmasEve) ChristmasEve::aurora::BeginResults();
-    if (currentTheme == Theme::NewYears) StartCelebration();
+    if (currentTheme == Theme::NewYears) {
+        StartCelebration();
+        NewYears::ball::BeginResultsPulse();
+    }
     if (currentTheme == Theme::Halloween) {
         Halloween::ghostDrift::SetResultsScreen(self, true);
         Halloween::ghostSting::EnterResults();
@@ -825,6 +828,7 @@ MAKE_HOOK_MATCH(SeasonalResultsClose, &ResultsViewController::DidDeactivate,
     void, ResultsViewController* self, bool removed, bool disabling) {
     if (currentTheme == Theme::ChristmasEve) ChristmasEve::aurora::EndResults();
     StopCelebration();
+    NewYears::ball::EndResultsPulse();
     Halloween::ghostSting::ExitResults();
     Halloween::ghostDrift::EndResultsScreen();
     SeasonalResultsClose(self, removed, disabling);
