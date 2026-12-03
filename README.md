@@ -40,7 +40,7 @@ Manual selections stay selected until changed. A saved original Christmas select
 
 The selection is stored at `/sdcard/ModData/com.beatgames.beatsaber/Mods/SeasonalThemes/theme.txt`. A fresh installation with no saved selection currently starts in Halloween mode; choose Default or Dynamic to change it.
 
-New Year's music uses **existing user-installed custom songs**; no custom-song audio is included. The confetti and fireworks can remain inactive on the song-selection screen after gameplay and resume on returning to the main menu. This is an accepted behavior for this release.
+New Year's music uses **existing user-installed custom songs**; no custom-song audio is included. New Year's S-rank or higher clears play the stock results fireworks. Failed results stay quiet, and menu fireworks resume when results close.
 
 ## Source, licensing and credits
 
