@@ -240,8 +240,6 @@ static bool newYearsBallNeedsPreviewRestore = false;
 static void RestoreNewYearsPreviewDecor() {
     if (currentTheme != Theme::NewYears ||
         UnityEngine::SceneManagement::SceneManager::GetActiveScene().name == "GameCore") return;
-    // Returning from a song can resume previews without reactivating the main menu.
-    NewYears::fireworks::Create();
     if (newYearsConfettiNeedsPreviewRestore) {
         NewYears::confetti::CreateConfetti();
         newYearsConfettiNeedsPreviewRestore = false;
