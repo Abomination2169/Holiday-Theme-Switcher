@@ -716,6 +716,7 @@ namespace {
         const bool seasonalReplacement = (currentTheme == Theme::Halloween || currentTheme == Theme::ChristmasEve) &&
             IsCelebrationResult(result);
         if (!newYearsFailure && !seasonalReplacement) return;
+        if (newYearsFailure) NewYears::fireworks::Destroy();
         replaceResultsFireworks = true;
         for (auto* controller : Resources::FindObjectsOfTypeAll<FireworkItemController*>()) {
             SuppressFirework(controller);
@@ -837,8 +838,12 @@ MAKE_HOOK_MATCH(SeasonalResultsClose, &ResultsViewController::DidDeactivate,
     StopCelebration();
     Halloween::ghostSting::ExitResults();
     Halloween::ghostDrift::EndResultsScreen();
+    const bool resumeNewYearsFireworks = removed && currentTheme == Theme::NewYears && replaceResultsFireworks;
     SeasonalResultsClose(self, removed, disabling);
     RestoreResultsFireworks();
+    if (resumeNewYearsFireworks && startupMenuReady && currentTheme == Theme::NewYears &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        NewYears::fireworks::Create();
 }
 
 extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept { *info = modInfo.to_c(); }
