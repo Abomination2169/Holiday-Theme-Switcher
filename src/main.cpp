@@ -248,8 +248,8 @@ namespace {
 }
 
 static void ClearThemeDecor() {
+    RestoreResultsFireworks();
     if (lastDecorTheme != currentTheme) {
-        RestoreResultsFireworks();
         Seasonal::autumnLeaves::DestroyAutumnLeaves();
         if (lastDecorTheme == Theme::Halloween) Halloween::ghostDrift::EndResultsScreen();
     }
@@ -273,8 +273,9 @@ static void ClearThemeDecor() {
 static void RefreshLogoColors();
 
 static void ActivateNewYearsMenuDecor() {
-    // Match the standalone menu activation order.
-    NewYears::fireworks::Create();
+    // Match the standalone menu activation order outside gameplay.
+    if (UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        NewYears::fireworks::Create();
     NewYears::ball::Create();
     NewYears::confetti::CreateConfetti();
     newYearsConfettiNeedsPreviewRestore = false;
@@ -690,8 +691,13 @@ namespace {
     }
 
     void PrepareResultsFireworks(LevelCompletionResults* result) {
-        if (replaceResultsFireworks || !IsCelebrationResult(result) ||
-            (currentTheme != Theme::Halloween && currentTheme != Theme::ChristmasEve)) return;
+        if (replaceResultsFireworks || !result) return;
+        const bool newYearsFailure = currentTheme == Theme::NewYears &&
+            result->__cordl_internal_get_levelEndStateType() == LevelCompletionResultsBase::LevelEndStateType::Failed;
+        const bool seasonalReplacement = (currentTheme == Theme::Halloween || currentTheme == Theme::ChristmasEve) &&
+            IsCelebrationResult(result);
+        if (!newYearsFailure && !seasonalReplacement) return;
+        if (newYearsFailure) NewYears::fireworks::Destroy();
         replaceResultsFireworks = true;
         for (auto* controller : Resources::FindObjectsOfTypeAll<FireworkItemController*>()) {
             SuppressFirework(controller);
@@ -802,6 +808,9 @@ MAKE_HOOK_MATCH(SeasonalResultsInit, &ResultsViewController::Init,
     void, ResultsViewController* self, LevelCompletionResults* result, IReadonlyBeatmapData* beatmapData,
     by_ref<BeatmapKey const> key, BeatmapLevel* level, bool practice, bool newHighScore) {
     RestoreResultsFireworks();
+    // Release the menu controller before the stock celebration takes over.
+    if (currentTheme == Theme::NewYears && IsCelebrationResult(result))
+        NewYears::fireworks::Destroy();
     PrepareResultsFireworks(result);
     SeasonalResultsInit(self, result, beatmapData, key, level, practice, newHighScore);
 }
@@ -827,8 +836,13 @@ MAKE_HOOK_MATCH(SeasonalResultsClose, &ResultsViewController::DidDeactivate,
     StopCelebration();
     Halloween::ghostSting::ExitResults();
     Halloween::ghostDrift::EndResultsScreen();
+    const bool resumeNewYearsFireworks = removed && currentTheme == Theme::NewYears &&
+        (replaceResultsFireworks || IsCelebrationResult(self->__cordl_internal_get__levelCompletionResults()));
     SeasonalResultsClose(self, removed, disabling);
     RestoreResultsFireworks();
+    if (resumeNewYearsFireworks && startupMenuReady && currentTheme == Theme::NewYears &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        NewYears::fireworks::Create();
 }
 
 extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept { *info = modInfo.to_c(); }
