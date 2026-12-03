@@ -296,6 +296,15 @@ static void ClearThemeDecor() {
 }
 static void RefreshLogoColors();
 
+static void ActivateNewYearsMenuDecor() {
+    // Match the standalone menu activation order.
+    NewYears::fireworks::Create();
+    NewYears::ball::Create();
+    NewYears::confetti::CreateConfetti();
+    newYearsConfettiNeedsPreviewRestore = false;
+    newYearsBallNeedsPreviewRestore = false;
+}
+
 static void RefreshThemeDecor() {
     if (hasAppliedDecor && lastDecorTheme == Theme::ChristmasEve && currentTheme == Theme::ChristmasEve) {
         RestoreSelectedSnow();
@@ -306,9 +315,7 @@ static void RefreshThemeDecor() {
     }
     if (hasAppliedDecor && lastDecorTheme == Theme::NewYears && currentTheme == Theme::NewYears) {
         // Preserve active particles on menu reactivation instead of rebuilding.
-        NewYears::ball::Create();
-        NewYears::confetti::CreateConfetti();
-        NewYears::fireworks::Create();
+        ActivateNewYearsMenuDecor();
         SetOriginalDustVisibility();
         return;
     }
@@ -322,9 +329,7 @@ static void RefreshThemeDecor() {
         ChristmasEve::aurora::PreviewMenu();
     }
     if (currentTheme == Theme::NewYears) {
-        NewYears::ball::Create();
-        NewYears::confetti::CreateConfetti();
-        NewYears::fireworks::Create();
+        ActivateNewYearsMenuDecor();
     }
     lastDecorTheme = currentTheme;
     hasAppliedDecor = true;
@@ -608,12 +613,12 @@ MAKE_HOOK_MATCH(SeasonalMenuLighting, &LightWithIdManager::SetColorForId,
     const std::string sceneName = static_cast<std::string>(scene.name);
     if (sceneName == "GameCore") {
         if (hasAppliedDecor && lastDecorTheme == Theme::NewYears) {
+            // Keep the selected decor theme so menu activation doesn't run theme-switch cleanup.
+            NewYears::fireworks::Destroy();
             NewYears::confetti::DestroyConfetti();
             newYearsConfettiNeedsPreviewRestore = true;
-            NewYears::fireworks::Destroy();
             NewYears::ball::Destroy();
             newYearsBallNeedsPreviewRestore = true;
-            hasAppliedDecor = false;
         }
         menuLights.clear();
         recordedScene.clear();
