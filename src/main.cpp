@@ -815,14 +815,22 @@ MAKE_HOOK_MATCH(SeasonalResultsInit, &ResultsViewController::Init,
     SeasonalResultsInit(self, result, beatmapData, key, level, practice, newHighScore);
 }
 
+namespace NewYears::ball { void StartGlitter(); void StopGlitter(); }
+
 MAKE_HOOK_MATCH(SeasonalResultsOpen, &ResultsViewController::DidActivate,
     void, ResultsViewController* self, bool first, bool added, bool enabling) {
     auto* result = self ? self->__cordl_internal_get__levelCompletionResults() : nullptr;
     if (added) PrepareResultsFireworks(result);
     SeasonalResultsOpen(self, first, added, enabling);
-    if (!added || !IsCelebrationResult(result)) return;
+    if (!added || !IsCelebrationResult(result)) {
+        NewYears::ball::StopGlitter();
+        return;
+    }
     if (currentTheme == Theme::ChristmasEve) ChristmasEve::aurora::BeginResults();
-    if (currentTheme == Theme::NewYears) StartCelebration();
+    if (currentTheme == Theme::NewYears) {
+        NewYears::ball::StartGlitter();
+        StartCelebration();
+    }
     if (currentTheme == Theme::Halloween) {
         Halloween::ghostDrift::SetResultsScreen(self, true);
         Halloween::ghostSting::EnterResults();
@@ -832,6 +840,7 @@ MAKE_HOOK_MATCH(SeasonalResultsOpen, &ResultsViewController::DidActivate,
 
 MAKE_HOOK_MATCH(SeasonalResultsClose, &ResultsViewController::DidDeactivate,
     void, ResultsViewController* self, bool removed, bool disabling) {
+    NewYears::ball::StopGlitter();
     if (currentTheme == Theme::ChristmasEve) ChristmasEve::aurora::EndResults();
     StopCelebration();
     Halloween::ghostSting::ExitResults();
