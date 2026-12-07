@@ -808,9 +808,8 @@ MAKE_HOOK_MATCH(SeasonalResultsInit, &ResultsViewController::Init,
     void, ResultsViewController* self, LevelCompletionResults* result, IReadonlyBeatmapData* beatmapData,
     by_ref<BeatmapKey const> key, BeatmapLevel* level, bool practice, bool newHighScore) {
     RestoreResultsFireworks();
-    // Release the menu controller before the stock celebration takes over.
-    if (currentTheme == Theme::NewYears && IsCelebrationResult(result))
-        NewYears::fireworks::Destroy();
+    // Keep New Year's native fireworks controller active through S-rank results.
+    // Results-exit cleanup retains the existing theme and gameplay safeguards.
     PrepareResultsFireworks(result);
     SeasonalResultsInit(self, result, beatmapData, key, level, practice, newHighScore);
 }
