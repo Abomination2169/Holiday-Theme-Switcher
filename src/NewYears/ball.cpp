@@ -1,6 +1,5 @@
 #include "beatsaber-hook/shared/safeptr.hpp"
 #include "NewYears/newYears.hpp"
-#include "logging.hpp"
 #include "assets.hpp"
 #include "bsml/shared/Helpers/utilities.hpp"
 #include "UnityEngine/GameObject.hpp"
@@ -34,7 +33,6 @@ namespace NewYears::ball {
         if (root) return;
         auto logo = GameObject::Find("SaberLogo");
         if (!logo) {
-            WARNING("New Year's: SaberLogo anchor not found");
             return;
         }
 
@@ -51,7 +49,6 @@ namespace NewYears::ball {
         auto renderer = quad->GetComponent<MeshRenderer*>();
         auto shader = Shader::Find("Sprites/Default");
         if (!renderer || !shader) {
-            WARNING("New Year's: PNG billboard renderer/shader unavailable");
             GameObject::Destroy(quad);
             return;
         }
@@ -63,7 +60,6 @@ namespace NewYears::ball {
         auto texture = BSML::Utilities::LoadTextureRaw(
             static_cast<ArrayW<uint8_t>>(IncludedAssets::new_year_crystal_ball_png));
         if (!texture) {
-            WARNING("New Year's: PNG billboard texture unavailable");
             GameObject::Destroy(quad);
             return;
         }
@@ -71,7 +67,6 @@ namespace NewYears::ball {
         material->SetTexture(StringW("_MainTex"), texture);
         material->SetColor(StringW("_Color"), Color(1, 1, 1, 1));
         root = quad;
-        INFO("New Year's: transparent PNG ball billboard created");
     }
 
     // Keep the original billboard independent of experimental lighting.
@@ -96,7 +91,6 @@ namespace NewYears::ball {
         auto copy = BSML::Utilities::LoadTextureRaw(
             static_cast<ArrayW<uint8_t>>(IncludedAssets::new_year_crystal_ball_png));
         if (!copy || !copy->get_isReadable()) {
-            WARNING("New Years: independent bulb mask unavailable");
             return;
         }
         width = copy->get_width();
