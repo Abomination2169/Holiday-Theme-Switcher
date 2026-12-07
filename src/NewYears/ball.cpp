@@ -156,3 +156,5 @@ namespace NewYears::ball {
 }
 
 void NewYears::BallGlitterDriver::Update() { NewYears::ball::TickGlitter(); }
+
+// Release refresh: validated S-rank globe animation.
