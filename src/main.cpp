@@ -844,8 +844,7 @@ MAKE_HOOK_MATCH(SeasonalResultsClose, &ResultsViewController::DidDeactivate,
     StopCelebration();
     Halloween::ghostSting::ExitResults();
     Halloween::ghostDrift::EndResultsScreen();
-    const bool resumeNewYearsFireworks = removed && currentTheme == Theme::NewYears &&
-        (replaceResultsFireworks || IsCelebrationResult(self->__cordl_internal_get__levelCompletionResults()));
+    const bool resumeNewYearsFireworks = removed && currentTheme == Theme::NewYears;
     SeasonalResultsClose(self, removed, disabling);
     RestoreResultsFireworks();
     if (resumeNewYearsFireworks && startupMenuReady && currentTheme == Theme::NewYears &&
