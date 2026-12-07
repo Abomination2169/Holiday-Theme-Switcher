@@ -889,3 +889,5 @@ extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
 }
 
 // Release refresh: preserve celebration fireworks and recover after results at every rank.
+
+// Release refresh: headset-verified 1.45.3 results fireworks activation.
