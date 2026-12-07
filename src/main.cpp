@@ -49,10 +49,6 @@
 #include "beatsaber-hook/shared/utils/il2cpp-functions.hpp"
 #include "paper2_scotland2/shared/logger.hpp"
 #include "bsml/shared/BSML.hpp"
-#include "UnityEngine/UI/VerticalLayoutGroup.hpp"
-#include "UnityEngine/RectTransform.hpp"
-#include "UnityEngine/TextAnchor.hpp"
-#include "UnityEngine/Vector2.hpp"
 #include <fstream>
 #include <cstdio>
 #include <ctime>
@@ -517,18 +513,7 @@ void SeasonalCalendarTick() {
 static void SeasonalSettings(HMUI::ViewController* self, bool firstActivation,
                              bool addedToHierarchy, bool screenSystemEnabling) {
     if (!firstActivation) return;
-    auto* container = BSML::Lite::CreateVerticalLayoutGroup(self->get_transform());
-    container->set_childAlignment(UnityEngine::TextAnchor::MiddleCenter);
-    container->set_childForceExpandWidth(false);
-    container->set_childForceExpandHeight(false);
-    container->set_spacing(2.0f);
-    auto* rect = container->get_gameObject()->GetComponent<UnityEngine::RectTransform*>();
-    if (rect) {
-        rect->set_anchorMin(UnityEngine::Vector2(0.0f, 0.0f));
-        rect->set_anchorMax(UnityEngine::Vector2(1.0f, 1.0f));
-        rect->set_offsetMin(UnityEngine::Vector2(0.0f, 0.0f));
-        rect->set_offsetMax(UnityEngine::Vector2(0.0f, 0.0f));
-    }
+    auto* container = BSML::Lite::CreateScrollableSettingsContainer(self->get_transform());
     BSML::Lite::CreateUIButton(container->get_transform(), "Default 🎮",
         [] { ChooseTheme(Theme::Default); });
     BSML::Lite::CreateUIButton(container->get_transform(), "Halloween 🎃",
