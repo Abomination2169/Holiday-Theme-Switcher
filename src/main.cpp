@@ -811,6 +811,9 @@ MAKE_HOOK_MATCH(SeasonalResultsInit, &ResultsViewController::Init,
     // Keep New Year's native fireworks controller active through S-rank results.
     // Results-exit cleanup retains the existing theme and gameplay safeguards.
     PrepareResultsFireworks(result);
+    if (currentTheme == Theme::NewYears && IsCelebrationResult(result) &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        NewYears::fireworks::Create();
     SeasonalResultsInit(self, result, beatmapData, key, level, practice, newHighScore);
 }
 
@@ -820,6 +823,12 @@ MAKE_HOOK_MATCH(SeasonalResultsOpen, &ResultsViewController::DidActivate,
     void, ResultsViewController* self, bool first, bool added, bool enabling) {
     auto* result = self ? self->__cordl_internal_get__levelCompletionResults() : nullptr;
     if (added) PrepareResultsFireworks(result);
+    // Reacquire the native controller before stock results activation.
+    if (added && currentTheme == Theme::NewYears && IsCelebrationResult(result) &&
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore") {
+        NewYears::fireworks::Destroy();
+        NewYears::fireworks::Create();
+    }
     SeasonalResultsOpen(self, first, added, enabling);
     if (!added || !IsCelebrationResult(result)) {
         NewYears::ball::StopGlitter();
