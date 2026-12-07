@@ -878,3 +878,5 @@ extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
         "Seasonal Theme Switcher",
         SeasonalSettings);
 }
+
+// Release refresh: preserve celebration fireworks and recover after results at every rank.
