@@ -841,8 +841,10 @@ MAKE_HOOK_MATCH(SeasonalResultsClose, &ResultsViewController::DidDeactivate,
     SeasonalResultsClose(self, removed, disabling);
     RestoreResultsFireworks();
     if (resumeNewYearsFireworks && startupMenuReady && currentTheme == Theme::NewYears &&
-        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore")
+        UnityEngine::SceneManagement::SceneManager::GetActiveScene().name != "GameCore") {
+        NewYears::fireworks::Destroy();
         NewYears::fireworks::Create();
+    }
 }
 
 extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept { *info = modInfo.to_c(); }
