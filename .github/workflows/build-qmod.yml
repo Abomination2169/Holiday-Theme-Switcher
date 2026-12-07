@@ -4,7 +4,7 @@ on:
     branches: [release/beat-saber-1.45.3]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -84,7 +84,23 @@ jobs:
               assert not names.intersection({'carolofthebells.ogg', 'christmasspirit.ogg', 'deckthehalls.ogg', 'jinglebells.ogg'})
           print('Quest package validated.')
           PY
+      - name: Refresh the existing v1.0.0-1.45.3 QMOD and source tag
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release/beat-saber-1.45.3' && github.event.head_commit.message == 'Refresh Holiday Switcher 1.45.3 v1.0.0 assets'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s SeasonalThemes.qmod
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh release view v1.0.0-1.45.3 --repo "$GITHUB_REPOSITORY" >/dev/null
+          mkdir -p dist
+          cp SeasonalThemes.qmod dist/Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod
+          gh release upload v1.0.0-1.45.3 dist/Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod --clobber --repo "$GITHUB_REPOSITORY"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/v1.0.0-1.45.3" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.0.0-1.45.3" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh release view v1.0.0-1.45.3 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx 'Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.45.3.qmod'
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Refresh Holiday Switcher 1.45.3 v1.0.0 assets' }}
         with:
           name: Holiday-Theme-Switcher-1.45.3-QMOD
           path: SeasonalThemes.qmod
