@@ -1,0 +1,37 @@
+name: Remove approved older branch artifacts
+on:
+  push:
+    branches: [maintenance/prune-older-branch-artifacts-20261209]
+    paths: [.github/workflows/prune-older-branch-artifacts.yml]
+permissions:
+  actions: write
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and remove approved artifact IDs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remove_artifact() {
+            local id="$1" run="$2" name="$3"
+            local endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            local metadata
+            metadata=$(gh api "$endpoint")
+            jq -e --argjson id "$id" --argjson run "$run" --arg name "$name" \
+              '.id == $id and .workflow_run.id == $run and .name == $name' \
+              <<< "$metadata" >/dev/null
+            gh api --method DELETE "$endpoint"
+            echo "Removed artifact $id from run $run"
+          }
+          remove_artifact 16042927548 47783037753 'Holiday-Theme-Switcher-1.45.3-QMOD'
+          remove_artifact 16042094511 47780495794 'Holiday-Theme-Switcher-1.45.3-QMOD'
+          remove_artifact 16039059406 47774295322 'Holiday-Theme-Switcher-1.45.3-QMOD'
+          remove_artifact 16032662688 47758123239 'Holiday-Theme-Switcher-1.45.3-QMOD'
+          remove_artifact 15686150048 47034420183 'Holiday-Theme-Switcher-1.45.3-QMOD'
+          remove_artifact 15684358423 47034542920 'Holiday-Theme-Switcher-1.45.3-QMOD'
+          remove_artifact 16042661497 47780248831 'Holiday-Theme-Switcher-v1.0.0-QMOD'
+          remove_artifact 16040176343 47774286753 'Holiday-Theme-Switcher-v1.0.0-QMOD'
+          remove_artifact 16032897626 47758118973 'Holiday-Theme-Switcher-v1.0.0-QMOD'
+          remove_artifact 15680601987 47022585006 'Holiday-Theme-Switcher-v1.0.0-QMOD'
+          remove_artifact 15680455123 47021161438 'Holiday-Theme-Switcher-v1.0.0-QMOD'
