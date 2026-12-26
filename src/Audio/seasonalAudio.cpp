@@ -1,4 +1,5 @@
 #include <cmath>
+#include <optional>
 #include "Audio/seasonalAudio.hpp"
 
 #include "logger.hpp"
@@ -261,40 +262,58 @@ void Stop() {
 // Thanksgiving's separate turkey-gobble AudioSource is not modified.
 // No separate audio player, no crossfade from our hook, and no gameplay changes.
 namespace {
-UnityW<UnityEngine::AudioClip> previewPausedClip;
-float previewPausedTime = 0.0f;
-bool previewPositionValid = false;
+struct PreviewPosition {
+    int playerId;
+    int clipId;
+    float time;
+};
+std::optional<PreviewPosition> previewPosition;
 }
 float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* player,
     UnityEngine::AudioClip* clip, float requestedStartTime, bool isDefault) {
-    if (!player || !clip) return requestedStartTime;
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>{player}.is_alive() ||
+        !UnityW<UnityEngine::AudioClip>{clip}.is_alive()) {
+        previewPosition.reset();
+        return requestedStartTime;
+    }
     const auto scene = UnityEngine::SceneManagement::SceneManager::GetActiveScene();
     if (const_cast<UnityEngine::SceneManagement::Scene&>(scene).get_name() == "GameCore")
         return requestedStartTime;
-    auto defaultClip = player->_defaultAudioClip.ptr();
-    if (!defaultClip) return requestedStartTime;
-    if (clip != defaultClip) {
+
+    auto defaultClip = player->_defaultAudioClip;
+    if (!defaultClip.is_alive()) {
+        previewPosition.reset();
+        return requestedStartTime;
+    }
+
+    if (clip != defaultClip.unsafe_ptr()) {
         // A preview is replacing the holiday default soundtrack.
         const int channel = player->_activeChannel;
         auto controllers = player->_audioSourceControllers;
-        if (channel >= 0 && channel < controllers.size()) {
+        if (controllers && channel >= 0 && channel < controllers.size()) {
             auto controller = controllers[channel];
-            if (controller && controller->audioSource) {
-                auto audio = controller->audioSource.ptr();
-                if (audio && audio->get_clip().ptr() == defaultClip) {
-                    previewPausedTime = audio->get_time();
-                    previewPausedClip = defaultClip;
-                    previewPositionValid = true;
-                    PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPausedTime);
+            if (controller && controller->audioSource.is_alive()) {
+                auto audio = controller->audioSource;
+                auto playingClip = audio->get_clip();
+                if (playingClip.is_alive() &&
+                    playingClip.unsafe_ptr() == defaultClip.unsafe_ptr()) {
+                    previewPosition = PreviewPosition{
+                        player->GetInstanceID(), defaultClip->GetInstanceID(), audio->get_time()};
+                    PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPosition->time);
                 }
             }
         }
         return requestedStartTime;
     }
-    if (isDefault && previewPositionValid && previewPausedClip.ptr() == clip) {
+
+    if (isDefault && previewPosition) {
+        const auto saved = *previewPosition;
+        previewPosition.reset();
+        if (saved.playerId != player->GetInstanceID() ||
+            saved.clipId != clip->GetInstanceID())
+            return requestedStartTime;
         const float length = clip->get_length();
-        const float resume = length > 0.1f ? std::fmod(previewPausedTime, length) : requestedStartTime;
-        previewPositionValid = false;
+        const float resume = length > 0.1f ? std::fmod(saved.time, length) : requestedStartTime;
         PaperLogger.info("Audio preview: restoring holiday playback at {} seconds", resume);
         return resume;
     }
@@ -354,8 +373,7 @@ void SeasonalAudio::EnterSoloSelection() {
 
 void SeasonalAudio::ExitMenu() { Stop(); }
 void SeasonalAudio::RefreshTheme() {
-    previewPositionValid = false;
-    previewPausedClip = nullptr;
+    previewPosition.reset();
     ++newYearsAudioGeneration;
     newYearsClip = nullptr;
     newYearsSelectionReady = false;
