@@ -270,8 +270,8 @@ std::optional<PreviewPosition> previewPosition;
 }
 float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* player,
     UnityEngine::AudioClip* clip, float requestedStartTime, bool isDefault) {
-    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(player) ||
-        !UnityW<UnityEngine::AudioClip>::isAlive(clip)) {
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>{player}.is_alive() ||
+        !UnityW<UnityEngine::AudioClip>{clip}.is_alive()) {
         previewPosition.reset();
         return requestedStartTime;
     }
@@ -280,21 +280,21 @@ float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* 
         return requestedStartTime;
 
     auto defaultClip = player->_defaultAudioClip;
-    if (!defaultClip.isAlive()) {
+    if (!defaultClip.is_alive()) {
         previewPosition.reset();
         return requestedStartTime;
     }
 
-    if (clip != defaultClip.unsafePtr()) {
+    if (clip != defaultClip.unsafe_ptr()) {
         const int channel = player->_activeChannel;
         auto controllers = player->_audioSourceControllers;
         if (controllers && channel >= 0 && channel < controllers.size()) {
             auto controller = controllers[channel];
-            if (controller && controller->audioSource.isAlive()) {
+            if (controller && controller->audioSource.is_alive()) {
                 auto audio = controller->audioSource;
                 auto playingClip = audio->get_clip();
-                if (playingClip.isAlive() &&
-                    playingClip.unsafePtr() == defaultClip.unsafePtr()) {
+                if (playingClip.is_alive() &&
+                    playingClip.unsafe_ptr() == defaultClip.unsafe_ptr()) {
                     previewPosition = PreviewPosition{
                         player->GetInstanceID(), defaultClip->GetInstanceID(), audio->get_time()};
                     PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPosition->time);
