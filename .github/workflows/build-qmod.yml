@@ -58,7 +58,7 @@ jobs:
           echo "Dependency files:"
           find -L extern -maxdepth 7 -type f | sort | head -400 || true
           echo "Relevant headers:"
-          find -L extern -type f | grep -E '(^|/)(logger|safeptr)[.]hpp
+          find -L extern -type f | grep -E "(^|/)(logger|safeptr)[.]hpp$" || true
           cat toolchain.json
           echo "Resolved dependency lock:"
           cat qpm2.shared.json
