@@ -17,7 +17,7 @@
 #include "UnityEngine/SceneManagement/SceneManager.hpp"
 #include "System/Threading/Tasks/Tasks.hpp"
 #include "beatsaber-hook/shared/safeptr.hpp"
-#include "custom-types/shared/macros.hpp"
+#include "custom-types/macros.hpp"
 #include <array>
 #include <algorithm>
 #include <cmath>
