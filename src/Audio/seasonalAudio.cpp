@@ -1,7 +1,7 @@
 #include <cmath>
 #include "Audio/seasonalAudio.hpp"
 
-#include "paper2_scotland2/shared/logger.hpp"
+#include "paper/shared/logger.hpp"
 static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-audio");
 
 #include "custom-types/shared/macros.hpp"
