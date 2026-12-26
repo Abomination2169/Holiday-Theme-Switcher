@@ -290,7 +290,7 @@ float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* 
         // A preview is replacing the holiday default soundtrack.
         const int channel = player->_activeChannel;
         auto controllers = player->_audioSourceControllers;
-        if (controllers && channel >= 0 && channel < controllers.size()) {
+        if (channel >= 0 && channel < controllers.size()) {
             auto controller = controllers[channel];
             if (controller && controller->audioSource.is_alive()) {
                 auto audio = controller->audioSource;
