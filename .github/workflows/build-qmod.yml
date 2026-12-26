@@ -38,12 +38,19 @@ jobs:
         uses: Fernthedev/qpm-action@v2
         with:
           workflow_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Inspect resolved dependency headers
+      - name: Inspect resolved dependency layout
         run: |
+          set -euo pipefail
+          echo "Workspace directories:"
+          find . -maxdepth 3 -type d | sort | head -250
+          echo "Dependency files:"
+          find extern -maxdepth 7 -type f | sort | head -400 || true
           echo "Relevant headers:"
-          find extern/includes -type f | grep -E 'logger[.]hpp$|safeptr[.]hpp$' || true
-          echo "Dependency include layout:"
-          find extern/includes/beatsaber-hook extern/includes/paper2_scotland2 -maxdepth 5 -type d -print
+          find extern -type f | grep -E '(^|/)(logger|safeptr)[.]hpp$' || true
+          echo "QPM toolchain:"
+          cat toolchain.json
+          echo "Resolved dependency lock:"
+          cat qpm2.shared.json
       - name: Build and package Beat Saber 1.47.0 QMOD
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: 2
