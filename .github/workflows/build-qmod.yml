@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh run download 51889181599 --repo "$GITHUB_REPOSITORY" --name Holiday-Theme-Switcher-1.47.0-QMOD --dir dist
+          gh run download 52003822973 --repo "$GITHUB_REPOSITORY" --name Holiday-Theme-Switcher-1.47.0-QMOD --dir dist
           test -s dist/SeasonalThemes.qmod
           cp dist/SeasonalThemes.qmod SeasonalThemes.qmod
       - name: Validate test QMOD
