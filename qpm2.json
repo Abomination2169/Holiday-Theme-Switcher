@@ -23,7 +23,9 @@
       "build/libseasonalthemes.so"
     ],
     "toolchainOut": "toolchain.json",
-    "cmake": true
+    "cmake": true,
+    "dependenciesDirectory": "extern",
+    "sharedDirectory": "shared"
   },
   "qmod": {
     "id": "seasonalthemes",
@@ -72,7 +74,5 @@
       "versionRange": "^0.1.10",
       "qmod": "none"
     }
-  },
-  "dependenciesDirectory": "extern",
-  "sharedDirectory": "shared"
+  }
 }
