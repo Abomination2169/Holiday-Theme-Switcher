@@ -30,11 +30,13 @@
     "template": "mod.template.json",
     "output": "SeasonalThemes.qmod",
     "searchDirs": [
-      ".",
       "./build",
       "./extern/libs"
     ],
-    "includeFiles": []
+    "includeFiles": [
+      "Ghostly_Horror_Menu.ogg",
+      "Thanksgiving-Gobble-Quiet-Phrase.ogg"
+    ]
   },
   "dependencies": {
     "beatsaber-hook": {
