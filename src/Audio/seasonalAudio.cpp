@@ -4,8 +4,8 @@
 #include "paper/shared/logger.hpp"
 static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-audio");
 
-#include "custom-types/shared/macros.hpp"
-#include "custom-types/shared/delegate.hpp"
+#include "custom-types/macros.hpp"
+#include "custom-types/delegate.hpp"
 #include "System/Threading/Tasks/Tasks.hpp"
 #include "GlobalNamespace/MediaAsyncLoader.hpp"
 #include "GlobalNamespace/SongPreviewPlayer.hpp"
