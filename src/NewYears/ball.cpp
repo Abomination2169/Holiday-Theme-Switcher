@@ -14,7 +14,7 @@
 #include "UnityEngine/Quaternion.hpp"
 #include "UnityEngine/Time.hpp"
 #include "UnityEngine/MonoBehaviour.hpp"
-#include "custom-types/shared/macros.hpp"
+#include "custom-types/macros.hpp"
 #include <cmath>
 #include <algorithm>
 
