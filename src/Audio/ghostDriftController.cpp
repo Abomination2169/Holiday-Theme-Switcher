@@ -1,9 +1,9 @@
-#include "beatsaber-hook/shared/safeptr.hpp"
+#include "safeptr.hpp"
 #include "Audio/ghostDriftController.hpp"
 #include "Audio/ghostSting.hpp"
 
 #include "assets.hpp"
-#include "paper/shared/logger.hpp"
+#include "logger.hpp"
 static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-halloween");
 #include "bsml/shared/Helpers/utilities.hpp"
 #include "GlobalNamespace/FireworkItemController.hpp"
