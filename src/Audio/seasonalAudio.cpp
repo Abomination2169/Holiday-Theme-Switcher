@@ -29,6 +29,7 @@ static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-au
 #include <array>
 #include <filesystem>
 #include <vector>
+#include <optional>
 #include <cctype>
 #include <system_error>
 
@@ -257,44 +258,60 @@ void Stop() {
 }
 
 // Capture the outgoing menu soundtrack time for every theme when a song preview begins.
-// When Beat Saber returns to that same default clip, reuse its saved position.
+// Restore it only when Beat Saber returns to the same live player/clip pair.
 // Thanksgiving's separate turkey-gobble AudioSource is not modified.
-// No separate audio player, no crossfade from our hook, and no gameplay changes.
 namespace {
-UnityW<UnityEngine::AudioClip> previewPausedClip;
-float previewPausedTime = 0.0f;
-bool previewPositionValid = false;
+struct PreviewPosition {
+    int playerId;
+    int clipId;
+    float time;
+};
+std::optional<PreviewPosition> previewPosition;
 }
 float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* player,
     UnityEngine::AudioClip* clip, float requestedStartTime, bool isDefault) {
-    if (!player || !clip) return requestedStartTime;
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(player) ||
+        !UnityW<UnityEngine::AudioClip>::isAlive(clip)) {
+        previewPosition.reset();
+        return requestedStartTime;
+    }
     const auto scene = UnityEngine::SceneManagement::SceneManager::GetActiveScene();
     if (const_cast<UnityEngine::SceneManagement::Scene&>(scene).get_name() == "GameCore")
         return requestedStartTime;
-    auto defaultClip = player->_defaultAudioClip.ptr();
-    if (!defaultClip) return requestedStartTime;
-    if (clip != defaultClip) {
-        // A preview is replacing the holiday default soundtrack.
+
+    auto defaultClip = player->_defaultAudioClip;
+    if (!UnityW<UnityEngine::AudioClip>::isAlive(defaultClip)) {
+        previewPosition.reset();
+        return requestedStartTime;
+    }
+
+    if (clip != defaultClip.ptr()) {
         const int channel = player->_activeChannel;
         auto controllers = player->_audioSourceControllers;
-        if (channel >= 0 && channel < controllers.size()) {
+        if (controllers && channel >= 0 && channel < controllers.size()) {
             auto controller = controllers[channel];
-            if (controller && controller->audioSource) {
-                auto audio = controller->audioSource.ptr();
-                if (audio && audio->get_clip().ptr() == defaultClip) {
-                    previewPausedTime = audio->get_time();
-                    previewPausedClip = defaultClip;
-                    previewPositionValid = true;
-                    PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPausedTime);
+            if (controller && UnityW<UnityEngine::AudioSource>::isAlive(controller->audioSource)) {
+                auto audio = controller->audioSource;
+                auto playingClip = audio->get_clip();
+                if (UnityW<UnityEngine::AudioClip>::isAlive(playingClip) &&
+                    playingClip == defaultClip) {
+                    previewPosition = PreviewPosition{
+                        player->GetInstanceID(), defaultClip->GetInstanceID(), audio->get_time()};
+                    PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPosition->time);
                 }
             }
         }
         return requestedStartTime;
     }
-    if (isDefault && previewPositionValid && previewPausedClip.ptr() == clip) {
+
+    if (isDefault && previewPosition) {
+        const auto saved = *previewPosition;
+        previewPosition.reset();
+        if (saved.playerId != player->GetInstanceID() ||
+            saved.clipId != clip->GetInstanceID())
+            return requestedStartTime;
         const float length = clip->get_length();
-        const float resume = length > 0.1f ? std::fmod(previewPausedTime, length) : requestedStartTime;
-        previewPositionValid = false;
+        const float resume = length > 0.1f ? std::fmod(saved.time, length) : requestedStartTime;
         PaperLogger.info("Audio preview: restoring holiday playback at {} seconds", resume);
         return resume;
     }
