@@ -8,7 +8,7 @@ static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-ha
 #include "UnityEngine/GameObject.hpp"
 #include "UnityEngine/Object.hpp"
 #include "System/Threading/Tasks/Tasks.hpp"
-#include "custom-types/shared/delegate.hpp"
+#include "custom-types/delegate.hpp"
 
 #include <functional>
 #include <string>
