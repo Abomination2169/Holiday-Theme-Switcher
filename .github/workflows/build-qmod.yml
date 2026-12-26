@@ -136,6 +136,9 @@ jobs:
             gh release create "$TAG" "dist/$ASSET" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName,assets --jq '.tagName + " " + (.isDraft|tostring) + " " + (.isPrerelease|tostring) + " " + ([.assets[].name] | join(","))'
+          # Keep the source archive for this release aligned with the exact validated source used to publish the QMOD.
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$GITHUB_SHA"
       - name: Refresh the existing v1.0.0-1.45.3 QMOD and source tag
         if: github.event_name == 'push' && github.ref == 'refs/heads/release/beat-saber-1.45.3' && github.event.head_commit.message == 'Refresh Holiday Switcher 1.45.3 v1.0.0 assets'
         env:
