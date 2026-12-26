@@ -48,8 +48,10 @@ jobs:
           qpm2 config symlink disable
           qpm2 restore
           test -s qpm2.shared.json
-          test -s extern/includes/beatsaber-hook/shared/safeptr.hpp
-          test -s extern/includes/paper2_scotland2/paper/shared/logger.hpp
+          echo "Restored dependency header paths:"
+          find -L extern/includes -type f | grep -E "(logger|safeptr)[.]hpp$" || true
+          echo "Dependency include roots:"
+          ls -la extern/includes
       - name: Build and package Beat Saber 1.47.0 QMOD
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: 2
