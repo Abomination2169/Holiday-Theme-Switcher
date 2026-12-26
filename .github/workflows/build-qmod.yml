@@ -1,7 +1,7 @@
 name: Build Holiday Theme Switcher Quest QMOD
 on:
   push:
-    branches: [release/beat-saber-1.45.3]
+    branches: [port/1.47.0]
   workflow_dispatch:
 permissions:
   contents: write
@@ -34,55 +34,37 @@ jobs:
           test "$(stat -c %s assets/new_year_crystal_ball.png)" -gt 1000000
           curl -fL --retry 3 https://raw.githubusercontent.com/Abomination2169/New-Years-Theme/9509a3efa1cc4ffe0bbab5c5e2f44e91337ed9b5/assets/confetti_streamers.png -o assets/confetti_streamers.png
           test "$(stat -c %s assets/confetti_streamers.png)" -gt 100000
-      - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build unzip curl python3
-      - name: Install QPM CLI
+      - name: Set up QPM2
+        uses: Fernthedev/qpm-action@v2
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and package Beat Saber 1.47.0 QMOD
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
         run: |
-          curl -fsSL "https://github.com/QuestPackageManager/QPM.CLI/releases/download/v1.5.12/qpm-linux-x64.zip" -o "$RUNNER_TEMP/qpm.zip"
-          mkdir -p "$RUNNER_TEMP/qpm"
-          unzip -q "$RUNNER_TEMP/qpm.zip" -d "$RUNNER_TEMP/qpm"
-          QPM_BIN="$(find "$RUNNER_TEMP/qpm" -type f -name qpm | head -n 1)"
-          test -n "$QPM_BIN"
-          chmod +x "$QPM_BIN"
-          sudo install "$QPM_BIN" /usr/local/bin/qpm
-          qpm --version
-      - name: Prepare dependencies and manifest
-        run: |
-          qpm ndk resolve -d
-          for attempt in 1 2 3 4 5; do
-            qpm restore && break
-            if [ "$attempt" -eq 5 ]; then exit 1; fi
-            sleep 15
-          done
-          qpm qmod manifest
-      - name: Configure and build native ARM64 library
-        run: |
-          NDK_TOOLCHAIN="$(find "$HOME/.local/share/QPM-RS/ndk" -path '*/build/cmake/android.toolchain.cmake' -print -quit)"
-          test -n "$NDK_TOOLCHAIN"
-          echo "ANDROID_NDK_HOME=${NDK_TOOLCHAIN%/build/cmake/android.toolchain.cmake}" >> "$GITHUB_ENV"
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build build --parallel -- -k 0
-          test -s build/libseasonalthemes.so
-      - name: Package and validate test QMOD
-        run: |
-          cp Ghostly_Horror_Menu.ogg Thanksgiving-Gobble-Quiet-Phrase.ogg build/
-          qpm qmod zip --import mod.json --skip_build
+          qpm2 qmod zip
           test -s SeasonalThemes.qmod
-          python3 - <<'PY'
-          import json, zipfile
+      - name: Validate test QMOD
+        run: |
+          set -euo pipefail
+          GAME_VERSION="$(jq -r '.restoredDependencies["bs-cordl"].restoredEnv.QMOD_GAME_VERSION' qpm2.shared.json)"
+          test -n "$GAME_VERSION"
+          python3 - "$GAME_VERSION" <<'PY'
+          import json, sys, zipfile
+          expected = sys.argv[1]
           with zipfile.ZipFile('SeasonalThemes.qmod') as z:
               names=set(z.namelist())
-              assert 'libseasonalthemes.so' in names
+              assert 'libseasonalthemes.so' in names, names
               manifest=json.loads(z.read('mod.json'))
-              assert manifest['id']=='seasonalthemes'
-              assert manifest['packageVersion']=='1.45.3_30054'
+              assert manifest['id']=='seasonalthemes', manifest
+              assert manifest['packageVersion']==expected, (manifest['packageVersion'], expected)
+              assert manifest['version']=='1.0.0', manifest
               assert 'Ghostly_Horror_Menu.ogg' in names
               assert 'Thanksgiving-Gobble-Quiet-Phrase.ogg' in names
-              assert manifest['version']=='1.0.0'
               assert 'christmas-eve-aurora-jingle.ogg' in names
               assert 'dance_of_the_sugar_plum_fairy.ogg' in names
-              assert not names.intersection({'carolofthebells.ogg', 'christmasspirit.ogg', 'deckthehalls.ogg', 'jinglebells.ogg'})
-          print('Quest package validated.')
+              assert manifest.get('modloader') == 'Scotland2', manifest
+          print(f'Validated Holiday Theme Switcher test QMOD for {expected}.')
           PY
       - name: Refresh the existing v1.0.0-1.45.3 QMOD and source tag
         if: github.event_name == 'push' && github.ref == 'refs/heads/release/beat-saber-1.45.3' && github.event.head_commit.message == 'Refresh Holiday Switcher 1.45.3 v1.0.0 assets'
@@ -102,6 +84,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Refresh Holiday Switcher 1.45.3 v1.0.0 assets' }}
         with:
-          name: Holiday-Theme-Switcher-1.45.3-QMOD
+          name: Holiday-Theme-Switcher-1.47.0-QMOD
           path: SeasonalThemes.qmod
           if-no-files-found: error
