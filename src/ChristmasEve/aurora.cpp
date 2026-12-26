@@ -1,5 +1,5 @@
 #include "ChristmasEve/presentation.hpp"
-#include "paper/shared/logger.hpp"
+#include "logger.hpp"
 #define INFO(message, ...) Paper::Logger::fmtLogTag<Paper::LogLevel::INF>(message, "seasonalthemes" __VA_OPT__(, __VA_ARGS__))
 #include "assets.hpp"
 #include "bsml/shared/BSML.hpp"
