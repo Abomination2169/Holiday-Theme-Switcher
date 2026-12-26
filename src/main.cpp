@@ -46,7 +46,7 @@
 #include "scotland2/shared/modloader.h"
 #include "beatsaber-hook/shared/hooking.hpp"
 #include "beatsaber-hook/shared/api.hpp"
-#include "paper/shared/logger.hpp"
+#include "logger.hpp"
 #include "bsml/shared/BSML.hpp"
 #include <fstream>
 #include <cstdio>
