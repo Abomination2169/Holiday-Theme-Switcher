@@ -53,8 +53,9 @@
       "qmod": "none"
     },
     "custom-types": {
-      "versionRange": "^1.1.0",
-      "qmod": "required"
+      "versionRange": "^1.1.1",
+      "qmod": "required",
+      "qpkgUrl": "https://github.com/QuestPackageManager/Il2CppQuestTypePatching/releases/download/v1.1.1/custom-types.qpkg"
     },
     "flamingo": {
       "versionRange": "^1.3.3",
