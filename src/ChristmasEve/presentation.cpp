@@ -20,7 +20,7 @@
 #include "UnityEngine/Time.hpp"
 #include "UnityEngine/UI/Image.hpp"
 #include "UnityEngine/RectTransform.hpp"
-#include "custom-types/shared/macros.hpp"
+#include "custom-types/macros.hpp"
 #include <array>
 #include <cmath>
 #include <vector>
