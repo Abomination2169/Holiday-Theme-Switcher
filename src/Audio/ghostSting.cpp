@@ -1,5 +1,5 @@
 #include "Audio/ghostSting.hpp"
-#include "paper/shared/logger.hpp"
+#include "logger.hpp"
 static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-halloween");
 #include <fstream>
 #include "GlobalNamespace/MediaAsyncLoader.hpp"
