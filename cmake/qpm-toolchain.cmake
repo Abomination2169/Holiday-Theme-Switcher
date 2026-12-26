@@ -49,7 +49,7 @@ function(qpm_apply_toolchain target)
     endif()
     get_filename_component(_include_root "${_include_dir}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
 
-    file(GLOB_RECURSE _include_entries LIST_DIRECTORIES TRUE CONFIGURE_DEPENDS "${_include_root}/*")
+    file(GLOB _include_entries LIST_DIRECTORIES TRUE CONFIGURE_DEPENDS "${_include_root}/*")
     set(_package_include_roots)
     foreach(_entry IN LISTS _include_entries)
         if(IS_DIRECTORY "${_entry}")
