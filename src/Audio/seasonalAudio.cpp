@@ -270,8 +270,8 @@ std::optional<PreviewPosition> previewPosition;
 }
 float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* player,
     UnityEngine::AudioClip* clip, float requestedStartTime, bool isDefault) {
-    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(player) ||
-        !UnityW<UnityEngine::AudioClip>::isAlive(clip)) {
+    if (!UnityEngine::Object::op_Implicit(player) ||
+        !UnityEngine::Object::op_Implicit(clip)) {
         previewPosition.reset();
         return requestedStartTime;
     }
@@ -280,20 +280,20 @@ float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* 
         return requestedStartTime;
 
     auto defaultClip = player->_defaultAudioClip;
-    if (!UnityW<UnityEngine::AudioClip>::isAlive(defaultClip)) {
+    if (!UnityEngine::Object::op_Implicit(defaultClip)) {
         previewPosition.reset();
         return requestedStartTime;
     }
 
-    if (clip != defaultClip.ptr()) {
+    if (clip != defaultClip) {
         const int channel = player->_activeChannel;
         auto controllers = player->_audioSourceControllers;
         if (controllers && channel >= 0 && channel < controllers.size()) {
             auto controller = controllers[channel];
-            if (controller && UnityW<UnityEngine::AudioSource>::isAlive(controller->audioSource)) {
+            if (controller && UnityEngine::Object::op_Implicit(controller->audioSource)) {
                 auto audio = controller->audioSource;
                 auto playingClip = audio->get_clip();
-                if (UnityW<UnityEngine::AudioClip>::isAlive(playingClip) &&
+                if (UnityEngine::Object::op_Implicit(playingClip) &&
                     playingClip == defaultClip) {
                     previewPosition = PreviewPosition{
                         player->GetInstanceID(), defaultClip->GetInstanceID(), audio->get_time()};
@@ -371,8 +371,7 @@ void SeasonalAudio::EnterSoloSelection() {
 
 void SeasonalAudio::ExitMenu() { Stop(); }
 void SeasonalAudio::RefreshTheme() {
-    previewPositionValid = false;
-    previewPausedClip = nullptr;
+    previewPosition.reset();
     ++newYearsAudioGeneration;
     newYearsClip = nullptr;
     newYearsSelectionReady = false;
