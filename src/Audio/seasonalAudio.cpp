@@ -167,8 +167,8 @@ constexpr std::array<const char*, 3> christmasPaths = {{
 }};
 constexpr const char* kHalloweenPath = "/sdcard/ModData/com.beatgames.beatsaber/Mods/SeasonalThemes/Ghostly_Horror_Menu.ogg";
 void ApplyHalloweenMusic() {
-    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(menuPlayer) ||
-        !UnityW<UnityEngine::AudioClip>::isAlive(originalMenuClip)) return;
+    if (!menuPlayer.isAlive() ||
+        !originalMenuClip.isAlive()) return;
     auto target = originalMenuClip.ptr();
     if (SeasonalAudio::IsHalloween() && UnityW<UnityEngine::AudioClip>::isAlive(halloweenClip))
         target = halloweenClip.ptr();
@@ -404,9 +404,9 @@ void SeasonalAudio::CaptureMenuPlayer(GlobalNamespace::SongPreviewPlayer* player
         previewEnabledAfterGameplay = true;
         PaperLogger.info("Audio diagnostic: preview player enabled after gameplay");
     }
-    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(menuPlayer) ||
+    if (!menuPlayer.isAlive() ||
         menuPlayer.ptr() != player ||
-        !UnityW<UnityEngine::AudioClip>::isAlive(originalMenuClip)) {
+        !originalMenuClip.isAlive()) {
         previewPosition.reset();
         menuPlayer = player;
         auto capturedClip = player->_defaultAudioClip;
