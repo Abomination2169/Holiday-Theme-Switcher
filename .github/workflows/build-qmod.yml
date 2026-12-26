@@ -38,6 +38,18 @@ jobs:
         uses: Fernthedev/qpm-action@v2
         with:
           workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          qpm_version: bleeding2
+          restore: false
+          cache: false
+      - name: Restore QPM2 dependencies
+        run: |
+          set -euo pipefail
+          # QPM2's unlocked resolver currently skips materializing dependencies in CI.
+          # Resolve outside CI mode once so it writes the lockfile and extern tree.
+          env -u CI qpm2 restore
+          test -s qpm2.shared.json
+          test -d extern/includes
+          test -n "$(find extern/includes -type f -print -quit)"
       - name: Inspect resolved dependency layout
         run: |
           set -euo pipefail
