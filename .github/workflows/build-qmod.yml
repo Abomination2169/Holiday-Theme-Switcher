@@ -94,4 +94,4 @@ jobs:
         if: github.ref == 'refs/heads/release/1.40.8-preview-fix'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v1.0.1 'SeasonalThemes.qmod#Holiday-Theme-Switcher-v1.0.1.qmod' --title 'Holiday Theme Switcher v1.0.1 for Beat Saber 1.40.8' --notes 'Fixes song-preview menu audio resume when the saved menu player or clip has been destroyed or replaced. Playback position is restored only for the same live player/clip pair; otherwise Beat Saber's requested start time is preserved. The captured menu player and original clip remain rooted until replacement or teardown. Headset verification is pending.'
+        run: gh release create v1.0.1 'SeasonalThemes.qmod#Holiday-Theme-Switcher-v1.0.1.qmod' --title 'Holiday Theme Switcher v1.0.1 for Beat Saber 1.40.8' --notes 'Fixes song-preview menu audio resume when the saved menu player or clip has been destroyed or replaced. Playback position is restored only for the same live player/clip pair; otherwise the start time requested by Beat Saber is preserved. The captured menu player and original clip remain rooted until replacement or teardown. Headset verification is pending.'
