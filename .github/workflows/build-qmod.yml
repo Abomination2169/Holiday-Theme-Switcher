@@ -1,10 +1,10 @@
 name: Build Holiday Theme Switcher Quest QMOD
 on:
   push:
-    branches: [main, fix/1.40.8-preview-resume-lifetime]
+    branches: [main, fix/1.40.8-preview-resume-lifetime, release/1.40.8-preview-fix]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -78,7 +78,7 @@ jobs:
               assert manifest['packageVersion']=='1.40.8_7379'
               assert 'Ghostly_Horror_Menu.ogg' in names
               assert 'Thanksgiving-Gobble-Quiet-Phrase.ogg' in names
-              assert manifest['version']=='1.0.0'
+              assert manifest['version']=='1.0.1'
               assert 'christmas-eve-aurora-jingle.ogg' in names
               assert 'dance_of_the_sugar_plum_fairy.ogg' in names
               assert not names.intersection({'carolofthebells.ogg', 'christmasspirit.ogg', 'deckthehalls.ogg', 'jinglebells.ogg'})
@@ -86,6 +86,15 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Holiday-Theme-Switcher-v1.0.0-QMOD
+          name: Holiday-Theme-Switcher-v1.0.1-QMOD
           path: SeasonalThemes.qmod
           if-no-files-found: error
+
+      - name: Publish public GitHub release
+        if: github.ref == 'refs/heads/release/1.40.8-preview-fix'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.1 SeasonalThemes.qmod#Holiday-Theme-Switcher-v1.0.1.qmod \\
+            --title "Holiday Theme Switcher v1.0.1 for Beat Saber 1.40.8" \\
+            --notes "Fixes song-preview menu audio resume when the saved menu player or clip has been destroyed or replaced. Playback position is restored only for the same live player/clip pair; otherwise Beat Saber's requested start time is preserved. The captured menu player and original clip remain rooted until replacement or teardown.\n\nHeadset verification is pending."
