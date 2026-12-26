@@ -1,80 +1,62 @@
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.25)
 
-option(QUEST "Build for quest" ON)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/qpm2.json" QPM_MANIFEST)
+string(JSON COMPILE_ID GET "${QPM_MANIFEST}" id)
+string(JSON MOD_VERSION GET "${QPM_MANIFEST}" version)
 
-# Globals
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    if(NOT DEFINED CMAKE_ANDROID_NDK)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ndkpath.txt")
+            file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/ndkpath.txt" CMAKE_ANDROID_NDK LIMIT_COUNT 1)
+        elseif(DEFINED ENV{ANDROID_NDK_HOME})
+            set(CMAKE_ANDROID_NDK "$ENV{ANDROID_NDK_HOME}")
+        elseif(DEFINED ENV{ANDROID_NDK_LATEST_HOME})
+            set(CMAKE_ANDROID_NDK "$ENV{ANDROID_NDK_LATEST_HOME}")
+        else()
+            message(FATAL_ERROR "Run qpm2 ndk resolve or set ANDROID_NDK_HOME before building")
+        endif()
+    endif()
+    file(TO_CMAKE_PATH "${CMAKE_ANDROID_NDK}" CMAKE_ANDROID_NDK)
+    set(CMAKE_TOOLCHAIN_FILE "${CMAKE_ANDROID_NDK}/build/cmake/android.toolchain.cmake")
+endif()
+set(ANDROID_PLATFORM 24)
+set(ANDROID_ABI arm64-v8a)
+set(ANDROID_STL c++_static)
+set(ANDROID_USE_LEGACY_TOOLCHAIN_FILE OFF)
+
+project(${COMPILE_ID})
+include(cmake/qpm-toolchain.cmake)
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set(EXTERN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/extern)
+set(SHARED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shared)
 
-add_compile_options(-frtti -fexceptions -fvisibility=hidden -fPIE -fPIC)
+file(GLOB_RECURSE cpp_file_list CONFIGURE_DEPENDS ${SOURCE_DIR}/*.cpp)
+file(GLOB_RECURSE c_file_list CONFIGURE_DEPENDS ${SOURCE_DIR}/*.c)
 
-# Include. Include order matters!
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/utils.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/qpm.cmake)
+add_library(${COMPILE_ID} SHARED ${cpp_file_list} ${c_file_list})
+target_include_directories(${COMPILE_ID} PRIVATE ${INCLUDE_DIR} ${SHARED_DIR})
+target_compile_definitions(${COMPILE_ID} PRIVATE MOD_ID="${COMPILE_ID}" VERSION="${MOD_VERSION}")
+target_compile_options(${COMPILE_ID} PRIVATE -frtti -fexceptions -fvisibility=hidden -fPIE -fPIC)
+target_link_libraries(${COMPILE_ID} PRIVATE log)
+qpm_apply_toolchain(${COMPILE_ID})
 
-if(${CMAKE_BUILD_TYPE} STREQUAL "RELEASE" OR ${CMAKE_BUILD_TYPE} STREQUAL "RelWithDebInfo" OR ${CMAKE_BUILD_TYPE} STREQUAL "MinSizeRel")
-        # Better optimizations
-        add_compile_options(-O3)
-
-        # LTO
-        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
-        add_compile_options(-flto)
+file(GLOB_RECURSE inline_hook_c CONFIGURE_DEPENDS ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/*.c)
+file(GLOB_RECURSE inline_hook_cpp CONFIGURE_DEPENDS ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/*.cpp)
+if(inline_hook_c OR inline_hook_cpp)
+    target_sources(${COMPILE_ID} PRIVATE ${inline_hook_c} ${inline_hook_cpp})
 endif()
 
-if(${CMAKE_BUILD_TYPE} STREQUAL "DEBUG" OR ${CMAKE_BUILD_TYPE} STREQUAL "RelWithDebInfo")
-        add_compile_options(-g)
-endif()
-
-# Targets
-if(QUEST)
-        include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/targets/quest.cmake)
-endif()
-
-# Post build
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/strip.cmake)
-
-# stop symbols leaking
-# TODO: Fix
-# add_link_options(-Wl, --exclude-libs, ALL)
-project( seasonalthemes
-        VERSION ${PACKAGE_VERSION})
-
-add_compile_definitions(MOD_ID="${CMAKE_PROJECT_NAME}")
-add_compile_definitions(VERSION="${CMAKE_PROJECT_VERSION}")
-
-# Set COMPILE_ID for qpm purposes
-set(COMPILE_ID ${CMAKE_PROJECT_NAME})
-
-# recursively get all src files
-RECURSE_FILES(cpp_file_list ${SOURCE_DIR}/*.cpp)
-RECURSE_FILES(c_file_list ${SOURCE_DIR}/*.c)
-
-add_library(
-        ${CMAKE_PROJECT_NAME}
-        SHARED
-        ${cpp_file_list}
-        ${c_file_list}
-)
-
-# for inline hook
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE -llog)
-
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${INCLUDE_DIR})
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${SHARED_DIR})
-
-# beatsaber hook inline hook
-
-RECURSE_FILES(src_inline_hook_beatsaber_hook_local_extra_c ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/*.c)
-RECURSE_FILES(src_inline_hook_beatsaber_hook_local_extra_cpp ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/*.cpp)
-
-target_sources(${COMPILE_ID} PRIVATE ${src_inline_hook_beatsaber_hook_local_extra_c})
-target_sources(${COMPILE_ID} PRIVATE ${src_inline_hook_beatsaber_hook_local_extra_cpp})
-
-# Generate include/assets.hpp based upon the assets folder and include each file in the build, or at least I (Furzz) think that's what this is doing
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/christmas-eve-assets.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/halloween-results-assets.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/assets.cmake)
+
+set_target_properties(${COMPILE_ID} PROPERTIES
+    INTERPROCEDURAL_OPTIMIZATION_RELEASE ON
+    INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO ON
+    INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL ON)
