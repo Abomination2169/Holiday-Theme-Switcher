@@ -88,6 +88,42 @@ jobs:
               assert manifest.get('modloader') == 'Scotland2', manifest
           print(f'Validated Holiday Theme Switcher test QMOD for {expected}.')
           PY
+      - name: Publish public Beat Saber 1.47.0 release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/port/1.47.0' && github.event.head_commit.message == 'Publish Holiday Theme Switcher 1.47.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v1.0.0-1.47.0"
+          TITLE="Holiday Theme Switcher v1.0.0 for Beat Saber 1.47.0"
+          ASSET="Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.47.0.qmod"
+          mkdir -p dist
+          cp SeasonalThemes.qmod "dist/$ASSET"
+          NOTES="$(cat <<'EOF'
+          ## Holiday Theme Switcher v1.0.0 — Beat Saber 1.47.0
+
+          Public Quest release of Holiday Theme Switcher for Beat Saber **1.47.0**.
+
+          Includes the Default, Halloween, Thanksgiving, Christmas Eve, New Year's, and Dynamic theme options, with the bundled seasonal decorations and audio.
+
+          **Compatibility**
+          - Beat Saber: 1.47.0
+          - Mod loader: Scotland2
+          - Mod ID: `seasonalthemes`
+          - Mod version: 1.0.0
+
+          Install the QMOD using your Quest mod installer. Disable other standalone seasonal theme mods while using Holiday Theme Switcher.
+
+          Source code is licensed under GPL-3.0. See the repository and third-party notices for attribution and dependency licensing.
+          EOF
+          )"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "dist/$ASSET" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName,assets --jq '.tagName + " " + (.isDraft|tostring) + " " + (.isPrerelease|tostring) + " " + ([.assets[].name] | join(","))'
       - name: Refresh the existing v1.0.0-1.45.3 QMOD and source tag
         if: github.event_name == 'push' && github.ref == 'refs/heads/release/beat-saber-1.45.3' && github.event.head_commit.message == 'Refresh Holiday Switcher 1.45.3 v1.0.0 assets'
         env:
