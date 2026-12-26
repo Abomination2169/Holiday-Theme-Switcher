@@ -30,6 +30,7 @@
     "template": "mod.template.json",
     "output": "SeasonalThemes.qmod",
     "searchDirs": [
+      "./",
       "./build",
       "./extern/libs"
     ],
