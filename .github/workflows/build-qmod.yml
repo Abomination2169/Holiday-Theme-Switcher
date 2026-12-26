@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -61,11 +62,22 @@ jobs:
           echo "Dependency include roots:"
           ls -la extern/includes
       - name: Build and package Beat Saber 1.47.0 QMOD
+        if: github.event.head_commit.message != 'Publish Holiday Theme Switcher 1.47.0'
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: 2
         run: |
           qpm2 qmod zip
           test -s SeasonalThemes.qmod
+      - name: Download previously validated 1.47.0 QMOD for public release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/port/1.47.0' && github.event.head_commit.message == 'Publish Holiday Theme Switcher 1.47.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh run download 51889181599 --repo "$GITHUB_REPOSITORY" --name Holiday-Theme-Switcher-1.47.0-QMOD --dir dist
+          test -s dist/SeasonalThemes.qmod
+          cp dist/SeasonalThemes.qmod SeasonalThemes.qmod
       - name: Validate test QMOD
         run: |
           set -euo pipefail
