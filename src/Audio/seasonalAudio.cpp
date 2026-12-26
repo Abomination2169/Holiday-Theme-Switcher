@@ -21,10 +21,12 @@ static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-au
 #include "UnityEngine/SceneManagement/SceneManager.hpp"
 #include "UnityEngine/SceneManagement/Scene.hpp"
 #include "beatsaber-hook/shared/utils/il2cpp-utils.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
 #include <functional>
 #include <unistd.h>
 #include <mutex>
 #include <queue>
+#include <optional>
 #include <cstdlib>
 #include <string>
 #include <array>
@@ -48,8 +50,8 @@ std::queue<std::function<void()>> completions;
 UnityW<UnityEngine::AudioSource> source;
 UnityW<UnityEngine::AudioClip> clip;
 UnityW<SeasonalAudio::GobbleMenuTicker> ticker;
-UnityW<GlobalNamespace::SongPreviewPlayer> menuPlayer;
-UnityW<UnityEngine::AudioClip> originalMenuClip;
+SafePtrUnity<GlobalNamespace::SongPreviewPlayer> menuPlayer;
+SafePtrUnity<UnityEngine::AudioClip> originalMenuClip;
 UnityW<UnityEngine::AudioClip> halloweenClip;
 bool halloweenLoading = false;
 std::array<UnityW<UnityEngine::AudioClip>, 3> christmasClips;
@@ -165,12 +167,18 @@ constexpr std::array<const char*, 3> christmasPaths = {{
 }};
 constexpr const char* kHalloweenPath = "/sdcard/ModData/com.beatgames.beatsaber/Mods/SeasonalThemes/Ghostly_Horror_Menu.ogg";
 void ApplyHalloweenMusic() {
-    if (!menuPlayer || !originalMenuClip) return;
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(menuPlayer) ||
+        !UnityW<UnityEngine::AudioClip>::isAlive(originalMenuClip)) return;
     auto target = originalMenuClip.ptr();
-    if (SeasonalAudio::IsHalloween() && halloweenClip) target = halloweenClip.ptr();
-    if (SeasonalAudio::IsChristmasEve() && christmasIndex >= 0 && christmasClips[christmasIndex])
+    if (SeasonalAudio::IsHalloween() && UnityW<UnityEngine::AudioClip>::isAlive(halloweenClip))
+        target = halloweenClip.ptr();
+    if (SeasonalAudio::IsChristmasEve() && christmasIndex >= 0 &&
+        christmasIndex < static_cast<int>(christmasClips.size()) &&
+        UnityW<UnityEngine::AudioClip>::isAlive(christmasClips[christmasIndex]))
         target = christmasClips[christmasIndex].ptr();
-    if (SeasonalAudio::IsNewYears() && newYearsClip) target = newYearsClip.ptr();
+    if (SeasonalAudio::IsNewYears() && UnityW<UnityEngine::AudioClip>::isAlive(newYearsClip))
+        target = newYearsClip.ptr();
+    if (!UnityW<UnityEngine::AudioClip>::isAlive(target)) return;
     menuPlayer->_defaultAudioClip = target;
     const auto scene = UnityEngine::SceneManagement::SceneManager::GetActiveScene();
     if (const_cast<UnityEngine::SceneManagement::Scene&>(scene).get_name() == "GameCore") return;
@@ -262,40 +270,57 @@ void Stop() {
 // Thanksgiving's separate turkey-gobble AudioSource is not modified.
 // No separate audio player, no crossfade from our hook, and no gameplay changes.
 namespace {
-UnityW<UnityEngine::AudioClip> previewPausedClip;
-float previewPausedTime = 0.0f;
-bool previewPositionValid = false;
+struct PreviewPosition {
+    int playerId;
+    int clipId;
+    float time;
+};
+std::optional<PreviewPosition> previewPosition;
 }
 float SeasonalAudio::AdjustPreviewStartTime(GlobalNamespace::SongPreviewPlayer* player,
     UnityEngine::AudioClip* clip, float requestedStartTime, bool isDefault) {
-    if (!player || !clip) return requestedStartTime;
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(player) ||
+        !UnityW<UnityEngine::AudioClip>::isAlive(clip)) {
+        previewPosition.reset();
+        return requestedStartTime;
+    }
     const auto scene = UnityEngine::SceneManagement::SceneManager::GetActiveScene();
     if (const_cast<UnityEngine::SceneManagement::Scene&>(scene).get_name() == "GameCore")
         return requestedStartTime;
-    auto defaultClip = player->_defaultAudioClip.ptr();
-    if (!defaultClip) return requestedStartTime;
-    if (clip != defaultClip) {
-        // A preview is replacing the holiday default soundtrack.
+
+    auto defaultClip = player->_defaultAudioClip;
+    if (!UnityW<UnityEngine::AudioClip>::isAlive(defaultClip)) {
+        previewPosition.reset();
+        return requestedStartTime;
+    }
+
+    if (clip != defaultClip.ptr()) {
         const int channel = player->_activeChannel;
         auto controllers = player->_audioSourceControllers;
-        if (channel >= 0 && channel < controllers.size()) {
+        if (controllers && channel >= 0 && channel < controllers.size()) {
             auto controller = controllers[channel];
-            if (controller && controller->audioSource) {
-                auto audio = controller->audioSource.ptr();
-                if (audio && audio->get_clip().ptr() == defaultClip) {
-                    previewPausedTime = audio->get_time();
-                    previewPausedClip = defaultClip;
-                    previewPositionValid = true;
-                    PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPausedTime);
+            if (controller && UnityW<UnityEngine::AudioSource>::isAlive(controller->audioSource)) {
+                auto audio = controller->audioSource;
+                auto playingClip = audio->get_clip();
+                if (UnityW<UnityEngine::AudioClip>::isAlive(playingClip) &&
+                    playingClip == defaultClip) {
+                    previewPosition = PreviewPosition{
+                        player->GetInstanceID(), defaultClip->GetInstanceID(), audio->get_time()};
+                    PaperLogger.info("Audio preview: saved holiday playback at {} seconds", previewPosition->time);
                 }
             }
         }
         return requestedStartTime;
     }
-    if (isDefault && previewPositionValid && previewPausedClip.ptr() == clip) {
+
+    if (isDefault && previewPosition) {
+        const auto saved = *previewPosition;
+        previewPosition.reset();
+        if (saved.playerId != player->GetInstanceID() ||
+            saved.clipId != clip->GetInstanceID())
+            return requestedStartTime;
         const float length = clip->get_length();
-        const float resume = length > 0.1f ? std::fmod(previewPausedTime, length) : requestedStartTime;
-        previewPositionValid = false;
+        const float resume = length > 0.1f ? std::fmod(saved.time, length) : requestedStartTime;
         PaperLogger.info("Audio preview: restoring holiday playback at {} seconds", resume);
         return resume;
     }
@@ -355,8 +380,7 @@ void SeasonalAudio::EnterSoloSelection() {
 
 void SeasonalAudio::ExitMenu() { Stop(); }
 void SeasonalAudio::RefreshTheme() {
-    previewPositionValid = false;
-    previewPausedClip = nullptr;
+    previewPosition.reset();
     ++newYearsAudioGeneration;
     newYearsClip = nullptr;
     newYearsSelectionReady = false;
@@ -373,15 +397,24 @@ void SeasonalAudio::RefreshTheme() {
     ApplyHalloweenMusic();
 }
 void SeasonalAudio::CaptureMenuPlayer(GlobalNamespace::SongPreviewPlayer* player) {
-    if (!player) return;
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(player)) return;
     const auto scene = UnityEngine::SceneManagement::SceneManager::GetActiveScene();
     if (const_cast<UnityEngine::SceneManagement::Scene&>(scene).get_name() == "GameCore") return;
     if (gameplaySeen) {
         previewEnabledAfterGameplay = true;
         PaperLogger.info("Audio diagnostic: preview player enabled after gameplay");
     }
-    if (!originalMenuClip || menuPlayer.ptr() != player) originalMenuClip = player->_defaultAudioClip;
-    menuPlayer = player;
+    if (!UnityW<GlobalNamespace::SongPreviewPlayer>::isAlive(menuPlayer) ||
+        menuPlayer.ptr() != player ||
+        !UnityW<UnityEngine::AudioClip>::isAlive(originalMenuClip)) {
+        previewPosition.reset();
+        menuPlayer = player;
+        auto capturedClip = player->_defaultAudioClip;
+        if (UnityW<UnityEngine::AudioClip>::isAlive(capturedClip))
+            originalMenuClip = capturedClip;
+        else
+            originalMenuClip.clear();
+    }
     if (IsHalloween()) QueueHalloweenLoad();
     if (IsChristmasEve()) QueueChristmasLoad();
     if (IsNewYears()) QueueNewYearsLoad();
@@ -432,6 +465,9 @@ extern void SeasonalCalendarTick();
 void SeasonalAudio::GobbleMenuTicker::Update() { SeasonalCalendarTick(); SeasonalAudio::Tick(); }
 void SeasonalAudio::GobbleMenuTicker::OnDisable() { SeasonalAudio::ExitMenu(); }
 void SeasonalAudio::GobbleMenuTicker::OnDestroy() {
+    previewPosition.reset();
+    menuPlayer.clear();
+    originalMenuClip.clear();
     SeasonalAudio::ExitMenu();
     ticker = nullptr;
     source = nullptr;
