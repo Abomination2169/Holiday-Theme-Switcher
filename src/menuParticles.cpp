@@ -25,8 +25,8 @@
 #include "UnityEngine/Transform.hpp"
 #include "UnityEngine/Vector2.hpp"
 #include "UnityEngine/Vector3.hpp"
-#include "custom-types/shared/macros.hpp"
-#include "paper2_scotland2/shared/logger.hpp"
+#include "custom-types/macros.hpp"
+#include "logger.hpp"
 
 #include <algorithm>
 #include <cmath>
