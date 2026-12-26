@@ -48,6 +48,14 @@ jobs:
           qpm2 config symlink disable
           qpm2 restore
           test -s qpm2.shared.json
+          # QPM2 installs shared-directory contents directly under each dependency root.
+          # Keep compatibility with this project's legacy <dep>/shared/... include paths.
+          for dependency in beatsaber-hook bsml scotland2 custom-types; do
+            dependency_root="extern/includes/$dependency"
+            if [ -d "$dependency_root" ] && [ ! -e "$dependency_root/shared" ]; then
+              ln -s . "$dependency_root/shared"
+            fi
+          done
           echo "Restored dependency header paths:"
           find -L extern/includes -type f | grep -E "(logger|safeptr)[.]hpp$" || true
           echo "Dependency include roots:"
