@@ -3,7 +3,7 @@
 #include "Audio/ghostSting.hpp"
 
 #include "assets.hpp"
-#include "paper2_scotland2/shared/logger.hpp"
+#include "paper/shared/logger.hpp"
 static constexpr auto PaperLogger = Paper::ConstLoggerContext("seasonalthemes-halloween");
 #include "bsml/shared/Helpers/utilities.hpp"
 #include "GlobalNamespace/FireworkItemController.hpp"
