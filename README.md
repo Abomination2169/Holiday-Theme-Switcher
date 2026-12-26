@@ -8,7 +8,7 @@ Based on the fantastic Christmas Mod by Vcmikuu and CatsaCode.
 
 Note: Development assisted with use of A.I. Please support talented artists and coders whenever possible.
 
-**Compatible with:** Beat Saber 1.45.3 (Quest)
+**Port target:** Beat Saber 1.47.0 (Quest; test build only)
 
 ## Themes
 
@@ -33,8 +33,8 @@ Manual selections stay selected until changed. A saved original Christmas select
 
 ## Installation and use
 
-1. Download the **v1.0.0 QMOD** from the [Beat Saber 1.45.3 release](https://github.com/Abomination2169/Holiday-Theme-Switcher/releases/tag/v1.0.0-1.45.3).
-2. Install it using your normal Quest Beat Saber mod installer for **1.45.3_30054**.
+1. For this port, download the **test QMOD** from the `port/1.47.0` branch's GitHub Actions artifact. It is not a public release.
+2. Install it only on a separately backed-up Beat Saber **1.47.0 Quest** test setup with a compatible Scotland2 loader.
 3. **Disable standalone Halloween, Thanksgiving, Christmas, Christmas Eve, and New Year's theme mods** before using the switcher. They can compete for the same menu effects and audio.
 4. Open **Holiday Theme Switcher** from the Beat Saber main menu, then choose a theme or **Dynamic**.
 
@@ -48,6 +48,6 @@ The combined source code is released under **GNU GPLv3 (GPL-3.0-only)**. Read [L
 
 The project incorporates work derived from [Christmas Theme](https://github.com/vcmikuu/ChristmasTheme) by **laynia (vcmikuu)** and **CatsaCode**, with [GPLv3 reuse authorization and credit requirements](https://github.com/vcmikuu/ChristmasTheme/issues/1#issuecomment-6711835142), alongside [Halloween Theme](https://github.com/Abomination2169/Halloween-Theme), [Thanksgiving Theme](https://github.com/Abomination2169/Thanksgiving-Theme), and [New Year's Theme](https://github.com/Abomination2169/New-Years-Theme). Seasonal adaptations and switcher integration by **Abomination2169**, developed with AI assistance in 2026. This is not an official upstream Christmas Theme release.
 
-**For source corresponding to a release QMOD, use its exact release tag/commit and workflow**, not an unrelated branch. The workflow retrieves assets from pinned upstream commits at build time.
+**The `port/1.47.0` branch is experimental.** Its QMOD is a test artifact only; the 1.45.3 release branch, release tag, and published QMOD remain unchanged. Use the exact branch/commit corresponding to any test artifact. The workflow retrieves assets from pinned upstream commits at build time.
 
 This mod is for Beat Saber on Quest and is not affiliated with Beat Games or Meta.
