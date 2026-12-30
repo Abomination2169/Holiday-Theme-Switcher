@@ -1,6 +1,6 @@
 # Holiday Theme Switcher — release candidate verification
 
-Target: **Beat Saber 1.40.8_7379 on Quest 3**. Install the QMOD produced by the matching release-candidate build; disable the standalone seasonal mods.
+Target: **Beat Saber 1.47.0_38915 on Quest 3**. Install the QMOD produced by the matching release-candidate build; disable the standalone seasonal mods.
 
 ## Headset smoke test
 
@@ -15,4 +15,6 @@ Target: **Beat Saber 1.40.8_7379 on Quest 3**. Install the QMOD produced by the 
 
 ## Release gate
 
-A passing CI build validates compilation and package structure, **not** all headset behavior or third-party audio rights. Do not publish until the remaining items in [RELEASE_AUDIT.md](RELEASE_AUDIT.md) have been resolved or explicitly accepted by the maintainer.
+A passing CI build validates compilation and package structure, **not** all headset behavior or third-party audio rights. Check [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and complete the maintainer's headset smoke test before replacing a public QMOD.
+
+For the 1.47.0 release-size correction, CI additionally verifies that stripping debug information preserves the ELF program headers and runtime bytes, allocated sections, dynamic linking, build ID and all non-library archive members. The maintainer confirmed the optimized public QMOD works on the headset. Future code changes still require a fresh smoke test.
