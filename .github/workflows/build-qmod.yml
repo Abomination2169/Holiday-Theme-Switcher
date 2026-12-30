@@ -9,9 +9,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      OPTIMIZE_RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/port/1.47.0' && github.event.head_commit.message == 'Optimize Holiday Theme Switcher 1.47.0 package' }}
     steps:
       - uses: actions/checkout@v4
       - name: Fetch original seasonal decoration assets
+        if: env.OPTIMIZE_RELEASE != 'true'
         run: |
           set -euo pipefail
           curl -fL --retry 3 https://raw.githubusercontent.com/Abomination2169/Halloween-Theme/14c5220b042e6ac84f37978ca06aeb6dd3dd9c1f/assets/pumpkin_left.png -o assets/halloween_pumpkin_left.png
@@ -22,6 +25,7 @@ jobs:
           test "$(stat -c %s assets/thanksgiving_pumpkin_left.png)" -gt 1000000
           test "$(stat -c %s assets/thanksgiving_pumpkin_right.png)" -gt 1000000
       - name: Fetch licensed original seasonal audio
+        if: env.OPTIMIZE_RELEASE != 'true'
         run: |
           set -euo pipefail
           curl -fL --retry 3 https://raw.githubusercontent.com/Abomination2169/Halloween-Theme/14c5220b042e6ac84f37978ca06aeb6dd3dd9c1f/FileCopies/Ghostly_Horror_Menu.ogg -o Ghostly_Horror_Menu.ogg
@@ -29,6 +33,7 @@ jobs:
           test "$(stat -c %s Ghostly_Horror_Menu.ogg)" -gt 1000000
           test "$(stat -c %s Thanksgiving-Gobble-Quiet-Phrase.ogg)" -gt 10000
       - name: Fetch New Years crystal ball artwork
+        if: env.OPTIMIZE_RELEASE != 'true'
         run: |
           set -euo pipefail
           curl -fL --retry 3 https://raw.githubusercontent.com/Abomination2169/New-Years-Theme/9509a3efa1cc4ffe0bbab5c5e2f44e91337ed9b5/assets/new_year_crystal_ball.png -o assets/new_year_crystal_ball.png
@@ -36,6 +41,7 @@ jobs:
           curl -fL --retry 3 https://raw.githubusercontent.com/Abomination2169/New-Years-Theme/9509a3efa1cc4ffe0bbab5c5e2f44e91337ed9b5/assets/confetti_streamers.png -o assets/confetti_streamers.png
           test "$(stat -c %s assets/confetti_streamers.png)" -gt 100000
       - name: Set up QPM2
+        if: env.OPTIMIZE_RELEASE != 'true'
         uses: Fernthedev/qpm-action@v2
         with:
           workflow_token: ${{ secrets.GITHUB_TOKEN }}
@@ -43,6 +49,7 @@ jobs:
           restore: false
           cache: false
       - name: Restore QPM2 dependencies
+        if: env.OPTIMIZE_RELEASE != 'true'
         run: |
           set -euo pipefail
           # Avoid workspace symlinks in CI; copy dependency headers into extern/includes.
@@ -62,7 +69,7 @@ jobs:
           echo "Dependency include roots:"
           ls -la extern/includes
       - name: Build and package Beat Saber 1.47.0 QMOD
-        if: github.event.head_commit.message != 'Publish Holiday Theme Switcher 1.47.0'
+        if: env.OPTIMIZE_RELEASE != 'true' && github.event.head_commit.message != 'Publish Holiday Theme Switcher 1.47.0'
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: 2
         run: |
@@ -78,10 +85,48 @@ jobs:
           gh run download 52003822973 --repo "$GITHUB_REPOSITORY" --name Holiday-Theme-Switcher-1.47.0-QMOD --dir dist
           test -s dist/SeasonalThemes.qmod
           cp dist/SeasonalThemes.qmod SeasonalThemes.qmod
+      - name: Retrieve exact previously released QMOD for size-only correction
+        if: env.OPTIMIZE_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p original
+          gh run download 52010766229 --repo "$GITHUB_REPOSITORY" --name Holiday-Theme-Switcher-1.47.0-QMOD --dir original
+          echo 'd504f2723ef1b7a26e383c3701d773e73c2e6d057a56aa76b655e16d881ed265  original/SeasonalThemes.qmod' | sha256sum -c -
+          cp original/SeasonalThemes.qmod SeasonalThemes.qmod
+      - name: Strip only non-runtime debug information from packaged ELF
+        run: |
+          set -euo pipefail
+          STRIP_TOOL=""
+          if [ -f build/CMakeCache.txt ]; then
+            STRIP_TOOL="$(sed -n 's/^CMAKE_STRIP:FILEPATH=//p' build/CMakeCache.txt | head -n 1)"
+          fi
+          if [ ! -x "$STRIP_TOOL" ]; then
+            for tool in llvm-strip llvm-strip-20 llvm-strip-19 llvm-strip-18 llvm-strip-17 llvm-strip-16; do
+              if command -v "$tool" >/dev/null; then STRIP_TOOL="$(command -v "$tool")"; break; fi
+            done
+          fi
+          if [ ! -x "$STRIP_TOOL" ]; then
+            sudo apt-get update
+            sudo apt-get install -y llvm
+            STRIP_TOOL="$(command -v llvm-strip)"
+          fi
+          test -x "$STRIP_TOOL"
+          "$STRIP_TOOL" --version
+          if [ "$OPTIMIZE_RELEASE" = true ]; then
+            python3 tools/strip-qmod-debug.py SeasonalThemes.qmod --strip-tool "$STRIP_TOOL" --expected-sha d504f2723ef1b7a26e383c3701d773e73c2e6d057a56aa76b655e16d881ed265
+          else
+            python3 tools/strip-qmod-debug.py SeasonalThemes.qmod --strip-tool "$STRIP_TOOL"
+          fi
       - name: Validate test QMOD
         run: |
           set -euo pipefail
-          GAME_VERSION="$(jq -r '.restoredDependencies["bs-cordl"].restoredEnv.QMOD_GAME_VERSION' qpm2.shared.json)"
+          if [ "$OPTIMIZE_RELEASE" = true ]; then
+            GAME_VERSION=1.47.0_38915
+          else
+            GAME_VERSION="$(jq -r '.restoredDependencies["bs-cordl"].restoredEnv.QMOD_GAME_VERSION' qpm2.shared.json)"
+          fi
           test -n "$GAME_VERSION"
           python3 - "$GAME_VERSION" <<'PY'
           import json, sys, zipfile
@@ -160,3 +205,35 @@ jobs:
           name: Holiday-Theme-Switcher-1.47.0-QMOD
           path: SeasonalThemes.qmod
           if-no-files-found: error
+      - name: Replace existing public release after size-only validation
+        if: env.OPTIMIZE_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=v1.0.0-1.47.0
+          ASSET=Holiday-Theme-Switcher-v1.0.0-Beat-Saber-1.47.0.qmod
+          EXPECTED=sha256:d504f2723ef1b7a26e383c3701d773e73c2e6d057a56aa76b655e16d881ed265
+          OLD_TAG=eb15896cddd25a5c79c85c78e95d35b7a8f88671
+          current_digest() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$ASSET\") | .digest"
+          }
+          test "$(current_digest)" = "$EXPECTED"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$OLD_TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/port/1.47.0" --jq '.object.sha')" = "$GITHUB_SHA"
+          mkdir -p dist
+          cp SeasonalThemes.qmod "dist/$ASSET"
+          NEW_DIGEST="sha256:$(sha256sum "dist/$ASSET" | cut -d' ' -f1)"
+          # Keep the tag, release notes, asset filename, version and URL intact.
+          # If the upload fails after removing the old asset, restore the pinned original.
+          if ! gh release upload "$TAG" "dist/$ASSET" --clobber --repo "$GITHUB_REPOSITORY"; then
+            if [ -z "$(current_digest)" ]; then
+              cp original/SeasonalThemes.qmod "dist/$ASSET"
+              gh release upload "$TAG" "dist/$ASSET" --repo "$GITHUB_REPOSITORY"
+            fi
+            exit 1
+          fi
+          test "$(current_digest)" = "$NEW_DIGEST"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$ASSET\") | {name,size,digest,browser_download_url}"
